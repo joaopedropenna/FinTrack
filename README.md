@@ -1,117 +1,89 @@
-# 📱 FinTrack — Aplicativo de Educação Financeira para Crianças e Jovens
+# FinTrack
 
-Projeto prático desenvolvido para a disciplina **Práticas Extensionistas Integradoras III**, sob orientação da **Profa. Ma. Laila Alves Santos**.
+Aplicativo de educação financeira para crianças e jovens com controle parental, desenvolvido para a disciplina **Práticas Extensionistas Integradoras III**, sob orientação da **Profa. Ma. Laila Alves Santos**.
 
----
+## Sobre o projeto
 
-## 🎯 Sobre o Projeto
+O FinTrack ajuda crianças e adolescentes a controlar gastos do dia a dia, acompanhar metas de poupança e aprender conceitos básicos de finanças. Para os pais, o sistema oferece um painel separado de controle parental, permitindo definir limite diário e aprovar ou negar solicitações de despesas.
 
-O **FinTrack** é uma solução digital criada para apoiar crianças e jovens no desenvolvimento de hábitos financeiros saudáveis e responsáveis. A plataforma reúne ferramentas de registro e controle de gastos diários, definição de metas de poupança, conteúdos educativos interativos e supervisão parental com aprovação de despesas em tempo real.
+## Acesso online (PWA)
 
----
+A aplicação está hospedada no Render para visualização e testes sem necessidade de instalação local:
 
-## 🌐 Acesso Online Imediato (Demonstração / PWA)
+- Link de acesso: https://fintrack-kiyt.onrender.com
 
-O aplicativo está hospedado e disponível em produção para teste e avaliação imediata, sem necessidade de clonar o repositório ou instalar dependências:
+O sistema também funciona como PWA (Progressive Web App), podendo ser instalado na tela inicial do celular:
 
-👉 **Link de Acesso Direto:** [https://fintrack-kiyt.onrender.com](https://fintrack-kiyt.onrender.com)
+- **iOS (Safari):** abra o link no Safari, toque em Compartilhar e selecione "Adicionar à Tela de Início".
+- **Android (Chrome):** abra o link no Chrome, toque no menu (três pontos) e escolha "Instalar aplicativo" ou "Adicionar à tela inicial".
+- **Desktop (Chrome/Edge):** use o ícone de instalação na barra de endereços.
 
-### 📱 Como instalar como App (PWA) no Celular:
-* **No iPhone (iOS / Safari):**
-  1. Abra o link [https://fintrack-kiyt.onrender.com](https://fintrack-kiyt.onrender.com) no Safari.
-  2. Toque no ícone de **Compartilhar** (quadrado com seta para cima na barra inferior).
-  3. Role para baixo e selecione **"Adicionar à Tela de Início"**.
-  4. O ícone oficial do FinTrack será adicionado à sua tela inicial e abrirá em **tela cheia (standalone)**, com experiência idêntica a um app nativo da App Store.
-* **No Android (Google Chrome):**
-  1. Abra o link [https://fintrack-kiyt.onrender.com](https://fintrack-kiyt.onrender.com) no Chrome.
-  2. Toque nos três pontinhos no canto superior e selecione **"Instalar aplicativo"** ou **"Adicionar à tela inicial"**.
-  3. O app será instalado diretamente no smartphone.
-* **No Computador (Chrome / Edge):**
-  1. Clique no ícone de instalação no canto da barra de endereços para usar em janela dedicada.
+## Funcionalidades
 
----
+### Perfil Dependente (criança/jovem)
+- **Início:** exibe o saldo atual, dias consecutivos de uso, resumo das metas de poupança e um card de dicas financeiras.
+- **Minhas Metas:** listagem e acompanhamento de objetivos financeiros (como videogame ou bicicleta) com barra de progresso.
+- **Nova Despesa:** registro de gastos com teclado numérico na tela, seleção de categoria e visualização do limite diário.
+- **Confirmação:** feedback visual após enviar uma despesa para aprovação do responsável.
+- **Aprender:** conteúdos educativos que geram pontos para resgate de recompensas combinadas com os pais.
+- **Perfil:** informações da conta, pontuação e estatísticas de uso.
 
-## 🚀 Funcionalidades e Telas do Aplicativo
+### Perfil Responsável (Controle Parental - RF08)
+- **Painel dos Pais:** área separada para acompanhamento dos gastos do dependente.
+- **Aprovação de despesas:** fila de pedidos pendentes com opção de aprovar (debitando o saldo) ou negar.
+- **Limite diário:** configuração do teto de gastos diários do dependente.
 
-O FinTrack possui duas experiências integradas e focadas nas necessidades de cada usuário:
+## Tecnologias utilizadas
 
-### 👦 Experiência do Dependente (Criança / Jovem)
-* **Início (Dashboard):** Visualização do saldo atual, indicador de dias seguidos de uso (ofensiva com foguinho 🔥), resumo das metas de poupança ativas e card com dicas inteligentes geradas por IA.
-* **Minhas Metas:** Criação e acompanhamento de objetivos financeiros (ex: videogame, bicicleta), com barras de progresso percentual e dicas para poupar mais rápido.
-* **Nova Despesa:** Registro de gastos com teclado numérico próprio em tela, seleção de categoria (Lanches, Jogos, Transporte) e aviso do limite diário disponível.
-* **Confirmação de Solicitação:** Notificação visual de sucesso quando uma despesa é enviada para avaliação dos pais.
-* **Aprender (Gamificação):** Módulo com vídeos educativos sobre finanças que geram pontos para resgate de recompensas combinadas com os pais (como vales para jogos na Steam/Roblox, passeios em família ou bônus na mesada).
-* **Perfil:** Dados do jovem, estatísticas de ofensiva e pontos, e configurações da conta.
+| Camada | Tecnologia | Uso no projeto |
+| --- | --- | --- |
+| Frontend | React Native (Expo SDK 52) | Interface mobile e versão web/PWA |
+| Backend | Node.js + Express | API REST para regras de negócio e aprovações |
+| Banco de Dados | MongoDB Atlas (Mongoose) | Persistência NoSQL com fallback em memória para testes offline |
+| Prototipação | Figma | Design das telas do aplicativo |
 
-### 🛡️ Experiência do Responsável (Controle Parental - RF08)
-* **Painel dos Pais:** Tela com visual e acesso isolados para gestão familiar.
-* **Fila de Aprovação em Tempo Real:** Listagem de todas as compras solicitadas pelo dependente com opção de **Aprovar** (debitando o saldo) ou **Negar** o pedido.
-* **Gestão de Limites:** Definição e alteração do limite diário de gastos do dependente.
+Documentação adicional disponível no repositório:
+- [Manual Técnico Parcial](docs/manual-tecnico-parcial.md) — arquitetura, diagrama de classes UML, requisitos e especificação da API.
+- [Product Backlog](docs/product-backlog.csv) — histórico de itens priorizados (MoSCoW) e mudanças desde a entrega anterior.
 
----
+## Como executar localmente
 
-## 🛠️ Tecnologias Utilizadas
+### Pré-requisitos
+- Node.js 18 ou superior.
 
-| Camada | Tecnologia | Finalidade no Projeto |
-|---|---|---|
-| **Frontend** | React Native (Expo SDK) | Interface multiplataforma (Mobile e Web no navegador) com componentes táteis |
-| **Backend** | Node.js + Express | API RESTful para regras de negócio e controle de aprovações |
-| **Banco de Dados** | MongoDB Atlas | Persistência NoSQL em nuvem (com contingência em memória para testes offline) |
-| **Design / UX** | Figma | Protótipo interativo de alta fidelidade |
+### Passo a passo
 
-> 📘 **Documentação Técnica Completa:**  
-> A especificação detalhada da arquitetura, diagrama de classes UML, rastreabilidade de requisitos (RF/RNF) e o catálogo de endpoints da API estão disponíveis no arquivo:  
-> 👉 [Manual Técnico Parcial (docs/manual-tecnico-parcial.md)](docs/manual-tecnico-parcial.md)
-
----
-
-## 💻 Como Executar o Projeto (Web Localmente)
-
-Caso deseje baixar o código-fonte e executar a aplicação localmente no seu computador (além do link online acima):
-
-### Pré-requisitos:
-* Ter o **Node.js** instalado (versão 18 ou superior).
-
-### 1. Instalar as dependências:
-Abra o terminal na pasta raiz do projeto (`FinTrack`) e execute:
+1. Clone o repositório e instale as dependências da raiz, frontend e backend:
 ```bash
 npm run install:all
 ```
-*(Esse comando instala automaticamente as dependências do Frontend e do Backend ao mesmo tempo).*
 
-### 2. Iniciar o Aplicativo:
+2. Para iniciar a interface web no navegador:
 ```bash
 npm run web
 ```
-*O FinTrack abrirá automaticamente no seu navegador padrão.*
 
-> 💡 **Dica de Avaliação:**  
-> No topo da interface há o seletor temporário de perfil (**👦 Filho (Léo)** vs **🛡️ Pais (Controle)**). Ele foi incluído nesta entrega parcial para permitir testar na mesma sessão tanto a solicitação de despesas pelo dependente quanto a aprovação ou negação imediata pelos pais, sem exigir cadastro prévio.
+3. (Opcional) Para subir a API REST localmente na porta 3000, execute em outro terminal:
+```bash
+npm run backend
+```
 
-> 📌 **Ambiente Recomendado para Avaliação (Execução Web):**  
-> A forma oficial e recomendada para testar e avaliar a aplicação é pelo navegador com o comando **`npm run web`**.  
-> 
-> **Sobre a execução em celulares físicos (Expo Go no Android e iPhone):**  
-> O projeto foi desenvolvido na versão estável do **Expo SDK 52**. Nos celulares (seja Android pela Google Play ou iPhone pela App Store), o aplicativo *Expo Go* é atualizado automaticamente para as versões mais novas (como o SDK 58). Essa diferença de versões entre o código do projeto e o aplicativo instalado no celular gera um erro de incompatibilidade ao escanear o QR Code (que será solucionado nas próximas etapas de manutenção do projeto).  
-> 
-> Por isso, a execução via **Web (`npm run web`)** é a ideal para a correção: ela já funciona direto no computador, não depende de versões do celular e reproduz fielmente a tela de smartphone, com botões, componentes visuais e o seletor de papéis.
+### Observações sobre testes e avaliação
 
----
+- **Seletor de perfil no topo:** nesta entrega parcial existe um seletor (`Filho (Léo)` / `Pais (Controle)`) para facilitar o teste dos dois lados na mesma sessão sem precisar cadastrar contas antes.
+- **Execução Web vs. Expo Go:** o projeto usa Expo SDK 52, enquanto o aplicativo Expo Go nas lojas atualizou para o SDK 58, causando incompatibilidade ao escanear o QR Code em celulares físicos. Por isso, a forma recomendada para testar é pelo navegador (`npm run web`) ou pelo link hospedado no Render.
 
-## 🗺️ Próximos Passos (Evoluções Planejadas)
+## Próximos passos (entrega final)
 
-Como esta é uma **entrega parcial** focada nos fluxos centrais de educação financeira e controle parental, as seguintes evoluções estão planejadas para a **entrega final** do projeto:
-* **Tela de Login e Cadastro (RF01 / RNF03):** Substituição do seletor temporário de perfil no topo por um fluxo completo de autenticação e cadastro de contas, identificando automaticamente se o usuário logado é **Dependente** ou **Responsável** e vinculando a conta familiar.
-* **Autenticação Segura:** Implementação de criptografia de senhas e sessões autenticadas entre o aplicativo e a API REST.
+- Implementação das telas de Login e Cadastro (RF01 / RNF03), substituindo o seletor temporário no topo pela identificação automática do perfil (Dependente ou Responsável).
+- Autenticação com criptografia de senhas e sessão por token entre frontend e backend.
+- Conexão definitiva com o cluster MongoDB Atlas em produção.
 
----
+## Integrantes
 
-## 👥 Integrantes da Equipe
-
-Projeto desenvolvido de forma colaborativa pelos acadêmicos:
-* **Gabriel de Almeida Rezende Nunes**
-* **Guilherme de Oliveira Ferreira**
-* **João Pedro Penna de Oliveira Silva**
-* **João Vitor Dias de Almeida**
-* **Thiago Alves do Nascimento**
-* **Thúlio da Silva Alves**
+- Gabriel de Almeida Rezende Nunes
+- Guilherme de Oliveira Ferreira
+- João Pedro Penna de Oliveira Silva
+- João Vitor Dias de Almeida
+- Thiago Alves do Nascimento
+- Thúlio da Silva Alves
