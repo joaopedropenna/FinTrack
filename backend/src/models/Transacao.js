@@ -42,4 +42,3 @@ const TransacaoSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model('Transacao', TransacaoSchema);
-module.exports = mongoose.model('Transacao', TransacaoSchema);
