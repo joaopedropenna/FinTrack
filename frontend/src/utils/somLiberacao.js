@@ -1,11 +1,16 @@
-import { Audio } from 'expo-av'; // Caso use Expo / React Native
-// Ou no navegador / Web:
-import liberacaoSom from '../assets/Test Sound Effect.mp3';
+import { Audio } from 'expo-av';
+
+const somAsset = require('../assets/liberacao.mp3');
 
 export async function tocarSomLiberacao() {
   try {
-    const audio = new Audio(liberacaoSom);
-    await audio.play();
+    const { sound } = await Audio.Sound.createAsync(somAsset);
+    await sound.playAsync();
+    sound.setOnPlaybackStatusUpdate((status) => {
+      if (status.didJustFinish) {
+        sound.unloadAsync();
+      }
+    });
   } catch (err) {
     console.warn('Não foi possível reproduzir o som de liberação:', err);
   }
