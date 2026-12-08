@@ -1,76 +1,70 @@
+const mongoose = require('mongoose');
 const Transacao = require('../models/Transacao');
 
-// Dados iniciais simulados caso o banco ainda não esteja conectado
-let mockTransacoes = [
-  { id: '1', descricao: 'Jogos', valor: 70.0, categoria: 'Jogos', tipo: 'Despesa', status: 'Pendente', data: new Date() },
-  { id: '2', descricao: 'Comida', valor: 25.0, categoria: 'Comida', tipo: 'Despesa', status: 'Pendente', data: new Date() },
-  { id: '3', descricao: 'Cinema', valor: 40.0, categoria: 'Outros', tipo: 'Despesa', status: 'Pendente', data: new Date() }
-];
+const TRANSACOES_FALLBACK = [];
+
+const isDbConnected = () => mongoose.connection.readyState === 1;
 
 exports.listarTransacoes = async (req, res) => {
   try {
-    const transacoes = await Transacao.find().sort({ createdAt: -1 });
-
-    if (transacoes && transacoes.length > 0) {
-      return res.json(transacoes);
+    const { usuarioId } = req.query;
+    if (!isDbConnected()) {
+      const dados = usuarioId
+        ? TRANSACOES_FALLBACK.filter((t) => String(t.usuarioId) === String(usuarioId))
+        : TRANSACOES_FALLBACK;
+      return res.status(200).json(dados);
     }
 
-    return res.json(mockTransacoes);
+    const filtro = usuarioId ? { usuarioId } : {};
+    const transacoes = await Transacao.find(filtro).sort({ createdAt: -1 });
+    return res.status(200).json(transacoes);
   } catch (error) {
-    return res.json(mockTransacoes);
+    return res.status(500).json({ erro: 'Erro ao listar transações', detalhe: error.message });
   }
 };
 
 exports.criarTransacao = async (req, res) => {
   try {
-    const { descricao, valor, categoria } = req.body;
+    const {
+      usuarioId,
+      contaId = null,
+      tipo,
+      valor,
+      categoria = 'Geral',
+      descricao = '',
+      statusAprovacao = 'pendente',
+    } = req.body;
 
-    // Validação dos dados recebidos
-    const valorNumerico = Number(valor);
-
-    if (
-      typeof descricao !== 'string' ||
-      !descricao.trim() ||
-      valor === undefined ||
-      valor === null ||
-      valor === '' ||
-      !Number.isFinite(valorNumerico) ||
-      valorNumerico <= 0
-    ) {
-      return res.status(400).json({ error: 'Valor inválido.' });
+    if (!usuarioId || !tipo || valor === undefined) {
+      return res.status(400).json({ erro: 'usuarioId, tipo e valor são obrigatórios.' });
     }
 
-    try {
-      const novaTransacao = new Transacao({
-        descricao: descricao.trim(),
-        valor: valorNumerico,
-        categoria: categoria || 'Outros',
-        tipo: 'Despesa',
-        status: 'Pendente' // Vai para aprovação dos pais (RF08)
-      });
-
-      await novaTransacao.save();
-      return res.status(201).json(novaTransacao);
-
-    } catch (dbErr) {
-      // Fallback em memória
-      const mockItem = {
-        id: String(Date.now()),
-        descricao: descricao.trim(),
-        valor: valorNumerico,
-        categoria: categoria || 'Outros',
-        tipo: 'Despesa',
-        status: 'Pendente',
-        data: new Date()
+    if (!isDbConnected()) {
+      const novaFallback = {
+        _id: String(Date.now()),
+        usuarioId,
+        contaId,
+        tipo,
+        valor: Number(valor),
+        categoria,
+        descricao,
+        statusAprovacao,
       };
-
-      mockTransacoes.unshift(mockItem);
-      return res.status(201).json(mockItem);
+      TRANSACOES_FALLBACK.push(novaFallback);
+      return res.status(201).json(novaFallback);
     }
 
-  } catch (error) {
-    return res.status(500).json({
-      error: 'Erro ao registrar transação'
+    const transacao = await Transacao.create({
+      usuarioId,
+      contaId,
+      tipo,
+      valor: Number(valor),
+      categoria,
+      descricao,
+      statusAprovacao,
     });
+    return res.status(201).json(transacao);
+  } catch (error) {
+    return res.status(400).json({ erro: 'Erro ao criar transação', detalhe: error.message });
   }
 };
