@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity, SafeAreaView } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Platform,
+  TouchableOpacity,
+  SafeAreaView,
+  useWindowDimensions
+} from 'react-native';
 import { FinanceProvider } from './src/context/FinanceContext';
 
 import HomeScreen from './src/screens/HomeScreen';
@@ -17,6 +25,26 @@ export default function App() {
   // 'parent' = Aplicativo do Responsável/Pais (Painel de Aprovações - RF08)
   const [activeRole, setActiveRole] = useState('child');
   const [currentScreen, setCurrentScreen] = useState('Home');
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+
+  const isWeb = Platform.OS === 'web';
+
+  // Detecta se a visualização está em dispositivo móvel real (largura < 500px) ou desktop/notebook
+  const isMobileViewport = isWeb && windowWidth < 500;
+
+  // Altura responsiva:
+  // - No celular real: preenche dinamicamente o espaço restante respeitando a barra de status do topo (notch)
+  // - No desktop/notebook: moldura fixa elegante centralizada
+  const shellHeight = isWeb
+    ? (isMobileViewport ? Math.max(500, windowHeight - 110) : Math.max(520, Math.min(800, windowHeight - 96)))
+    : '100%';
+
+  const shellWidth = isWeb
+    ? Math.min(410, windowWidth - (isMobileViewport ? 16 : 32))
+    : '100%';
+
+  // Se a tela for muito baixa (ex: altura menor que 680px), alinha no topo para nunca cortar o seletor
+  const shouldCenter = isWeb ? (isMobileViewport ? false : windowHeight >= 680) : true;
 
   // Renderização das telas do Dependente
   const renderChildScreen = () => {
@@ -30,12 +58,7 @@ export default function App() {
       case 'Aprender':
         return <AprenderScreen onNavigate={setCurrentScreen} />;
       case 'Perfil':
-        return (
-          <PerfilScreen
-            onNavigate={setCurrentScreen}
-            onSwitchToParent={() => setActiveRole('parent')}
-          />
-        );
+        return <PerfilScreen onNavigate={setCurrentScreen} />;
       case 'Home':
       default:
         return <HomeScreen onNavigate={setCurrentScreen} />;
@@ -46,10 +69,30 @@ export default function App() {
 
   return (
     <FinanceProvider>
-      <SafeAreaView style={styles.outerContainer}>
+      <SafeAreaView
+        style={[
+          styles.outerContainer,
+          isWeb && {
+            justifyContent: shouldCenter ? 'center' : 'flex-start',
+            paddingTop: isMobileViewport ? 52 : 14,
+            paddingBottom: isMobileViewport ? 16 : 14,
+            paddingHorizontal: isMobileViewport ? 10 : 16
+          }
+        ]}
+      >
 
         {/* SELETOR RÁPIDO DE APLICATIVO (FILHO / PAIS) PARA TESTES DA EQUIPE */}
-        <View style={styles.roleSwitcherContainer}>
+        <View
+          style={[
+            styles.roleSwitcherContainer,
+            isWeb && { maxWidth: shellWidth },
+            isMobileViewport && {
+              marginHorizontal: 0,
+              marginTop: 0,
+              marginBottom: 10
+            }
+          ]}
+        >
           <TouchableOpacity
             style={[
               styles.roleButton,
@@ -59,14 +102,16 @@ export default function App() {
               setActiveRole('child');
               setCurrentScreen('Home');
             }}
+            activeOpacity={0.8}
           >
             <Text
               style={[
                 styles.roleText,
                 activeRole === 'child' && styles.roleTextActive
               ]}
+              numberOfLines={1}
             >
-              👦 App do Filho (Léo)
+              👦 Filho (Léo)
             </Text>
           </TouchableOpacity>
 
@@ -76,20 +121,34 @@ export default function App() {
               activeRole === 'parent' && styles.roleButtonActive
             ]}
             onPress={() => setActiveRole('parent')}
+            activeOpacity={0.8}
           >
             <Text
               style={[
                 styles.roleText,
                 activeRole === 'parent' && styles.roleTextActive
               ]}
+              numberOfLines={1}
             >
-              🛡️ App dos Pais (Responsável)
+              🛡️ Pais (Controle)
             </Text>
           </TouchableOpacity>
         </View>
 
         {/* CASCA DO CELULAR */}
-        <View style={styles.appShell}>
+        <View
+          style={[
+            styles.appShell,
+            isWeb && {
+              height: shellHeight,
+              width: shellWidth,
+              borderRadius: 32,
+              borderWidth: 2,
+              borderColor: '#1e293b',
+              maxHeight: isMobileViewport ? '100%' : 800
+            }
+          ]}
+        >
           {activeRole === 'child' ? (
             <>
               {renderChildScreen()}
@@ -116,45 +175,71 @@ const styles = StyleSheet.create({
     backgroundColor: '#0c121a',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Platform.OS === 'web' ? 12 : 0
+    paddingVertical: Platform.OS === 'web' ? 14 : 0,
+    paddingHorizontal: Platform.OS === 'web' ? 16 : 0,
+    ...Platform.select({
+      web: {
+        minHeight: '100vh',
+        height: '100vh',
+        overflowY: 'auto'
+      }
+    })
   },
   roleSwitcherContainer: {
     flexDirection: 'row',
-    backgroundColor: '#1b2533',
+    backgroundColor: '#16202c',
     padding: 4,
     borderRadius: 24,
-    marginBottom: 10,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#2a3b52'
+    borderColor: '#2a3b52',
+    width: '100%',
+    maxWidth: 420,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4
   },
   roleButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   roleButtonActive: {
-    backgroundColor: '#004590'
+    backgroundColor: '#004590',
+    shadowColor: '#004590',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 2
   },
   roleText: {
     color: '#94a3b8',
     fontSize: 13,
-    fontWeight: 'bold'
+    fontWeight: 'bold',
+    textAlign: 'center'
   },
   roleTextActive: {
     color: '#ffffff'
   },
   appShell: {
     width: '100%',
-    maxWidth: 440,
+    maxWidth: 420,
     height: '100%',
-    maxHeight: Platform.OS === 'web' ? 840 : '100%',
+    maxHeight: Platform.OS === 'web' ? 800 : '100%',
     backgroundColor: '#ffffff',
     borderRadius: Platform.OS === 'web' ? 36 : 0,
+    borderWidth: Platform.OS === 'web' ? 6 : 0,
+    borderColor: '#1e293b',
     overflow: 'hidden',
     position: 'relative',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.5,
     shadowRadius: 24,
     elevation: 12
   }

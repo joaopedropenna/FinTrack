@@ -1,172 +1,89 @@
-# 📱 FinTrack — Aplicativo de Educação Financeira para Crianças e Jovens
+# FinTrack
 
-> ⚠️ **AVISO INTERNO DA EQUIPE:**  
-> Este README serve como **guia prático de desenvolvimento e alinhamento interno para o nosso grupo**. Ele será alterado e revisado por nós posteriormente para a versão oficial pública de entrega final (com as devidas menções honrosas e agradecimentos à **Profa. Ma. Laila Alves Santos**).
+Aplicativo de educação financeira para crianças e jovens com controle parental, desenvolvido para a disciplina **Práticas Extensionistas Integradoras III**, sob orientação da **Profa. Ma. Laila Alves Santos**.
 
----
+## Sobre o projeto
 
-## 👥 Integrantes da Equipe
-- Gabriel de Almeida Rezende Nunes
-- Guilherme de Oliveira Ferreira
-- João Pedro Penna de Oliveira Silva ✅
-- João Vitor Dias de Almeida
-- Thiago Alves do Nascimento ✅
-- Thúlio da Silva Alves
+O FinTrack ajuda crianças e adolescentes a controlar gastos do dia a dia, acompanhar metas de poupança e aprender conceitos básicos de finanças. Para os pais, o sistema oferece um painel separado de controle parental, permitindo definir limite diário e aprovar ou negar solicitações de despesas.
 
----
+## Acesso online (PWA)
 
-## 🎯 Sobre o Projeto
-O **FinTrack** é uma solução digital criada para auxiliar crianças e adolescentes no desenvolvimento de hábitos financeiros saudáveis através de:
-- Registro e controle de despesas diárias com limites pré-definidos.
-- Estabelecimento e acompanhamento de metas de poupança interativas.
-- Módulo educativo com conteúdos e gamificação por pontos.
-- Dicas inteligentes com auxílio de Inteligência Artificial.
-- Controle parental na versão Premium com aprovação e monitoramento de despesas em tempo real.
+A aplicação está hospedada no Render para visualização e testes sem necessidade de instalação local:
 
----
+- Link de acesso: https://fintrack-kiyt.onrender.com
 
-## 🛠️ Tecnologias Utilizadas
+O sistema também funciona como PWA (Progressive Web App), podendo ser instalado na tela inicial do celular:
 
-| Camada | Tecnologia | Detalhes |
-|---|---|---|
-| **Frontend** | React Native (Expo SDK) | Interface responsiva mobile e web |
-| **Backend** | Node.js + Express | API RESTful modular |
-| **Banco de Dados** | MongoDB Atlas | Persistência NoSQL em nuvem |
-| **Design/Prototipação** | Figma | Protótipo de alta fidelidade |
-| **Versionamento** | Git & GitHub | Fluxo colaborativo por branches |
+- **iOS (Safari):** abra o link no Safari, toque em Compartilhar e selecione "Adicionar à Tela de Início".
+- **Android (Chrome):** abra o link no Chrome, toque no menu (três pontos) e escolha "Instalar aplicativo" ou "Adicionar à tela inicial".
+- **Desktop (Chrome/Edge):** use o ícone de instalação na barra de endereços.
 
----
+## Funcionalidades
 
-## 📂 Estrutura de Pastas
+### Perfil Dependente (criança/jovem)
+- **Início:** exibe o saldo atual, dias consecutivos de uso, resumo das metas de poupança e um card de dicas financeiras.
+- **Minhas Metas:** listagem e acompanhamento de objetivos financeiros (como videogame ou bicicleta) com barra de progresso.
+- **Nova Despesa:** registro de gastos com teclado numérico na tela, seleção de categoria e visualização do limite diário.
+- **Confirmação:** feedback visual após enviar uma despesa para aprovação do responsável.
+- **Aprender:** conteúdos educativos que geram pontos para resgate de recompensas combinadas com os pais.
+- **Perfil:** informações da conta, pontuação e estatísticas de uso.
 
-```
-FinTrack/
-├── package.json                # Atalhos de execução na raiz (Frontend + Backend)
-├── frontend/                   # Interface Mobile e Web (React Native / Expo)
-│   ├── src/
-│   │   ├── components/         # Barra de navegação inferior (BottomNavBar)
-│   │   ├── context/            # Estado global (FinanceContext - saldo, metas, aprovações)
-│   │   └── screens/            # As telas do aplicativo:
-│   │       ├── HomeScreen.js           # Dashboard do Léo (Saldo, Metas, Dicas de IA, Vídeos)
-│   │       ├── MetasScreen.js          # Minhas Metas detalhadas e dicas de economia
-│   │       ├── NovaDespesaScreen.js    # Teclado numérico em tela, categorias e limite
-│   │       ├── ConfirmacaoScreen.js    # Pedido Enviado!
-│   │       ├── AprenderScreen.js       # Pontuação (150 pts) e vídeos educativos
-│   │       ├── PerfilScreen.js         # Perfil do dependente e alternância de papel
-│   │       └── PainelPaisScreen.js     # Painel de aprovações do responsável (RF08)
-│   ├── App.js
-│   ├── app.json
-│   └── package.json
-│
-├── backend/                    # Servidor REST (Node.js + Express + MongoDB)
-│   ├── src/
-│   │   ├── config/             # Conexão com MongoDB Atlas
-│   │   ├── controllers/        # Controladores de regras de negócio
-│   │   ├── models/             # Modelos Mongoose (Usuario, Conta, Transacao, Meta)
-│   │   ├── routes/             # Rotas REST da aplicação
-│   │   └── server.js           # Ponto de entrada da API
-│   ├── package.json
-│   └── .env.example
-│
-├── docs/                       # Documentação da entrega (PDFs, diagramas de classe e requisitos)
-├── .gitignore
-└── README.md
-```
+### Perfil Responsável (Controle Parental - RF08)
+- **Painel dos Pais:** área separada para acompanhamento dos gastos do dependente.
+- **Aprovação de despesas:** fila de pedidos pendentes com opção de aprovar (debitando o saldo) ou negar.
+- **Limite diário:** configuração do teto de gastos diários do dependente.
 
----
+## Tecnologias utilizadas
 
-## 🖥️ ONDE E COMO EXECUTAR OS COMANDOS (Passo a Passo)
+| Camada | Tecnologia | Uso no projeto |
+| --- | --- | --- |
+| Frontend | React Native (Expo SDK 52) | Interface mobile e versão web/PWA |
+| Backend | Node.js + Express | API REST para regras de negócio e aprovações |
+| Banco de Dados | MongoDB Atlas (Mongoose) | Persistência NoSQL com fallback em memória para testes offline |
+| Prototipação | Figma | Design das telas do aplicativo |
 
-### Onde digitar os comandos:
-Tudo deve ser executado diretamente **dentro do próprio VS Code**:
+Documentação adicional disponível no repositório:
+- [Manual Técnico Parcial](docs/manual-tecnico-parcial.md) — arquitetura, diagrama de classes UML, requisitos e especificação da API.
+- [Product Backlog](docs/product-backlog.csv) — histórico de itens priorizados (MoSCoW) e mudanças desde a entrega anterior.
 
-1. Abra a pasta `FinTrack` no **VS Code**.
-2. No menu superior do VS Code, clique em:  
-   👉 **Terminal** > **New Terminal** (ou atalho `Ctrl + '`).
-3. Uma janela preta abrirá na **parte inferior da tela**.
+## Como executar localmente
 
----
+### Pré-requisitos
+- Node.js 18 ou superior.
 
-### Método Rápido (Executando diretamente da raiz `FinTrack>`)
+### Passo a passo
 
-Com o terminal aberto na pasta raiz do projeto (`C:\Dev\FinTrack>`):
-
-#### 1. Instalar todas as dependências de uma vez só:
+1. Clone o repositório e instale as dependências da raiz, frontend e backend:
 ```bash
 npm run install:all
 ```
-*(Esse comando instala as dependências do Frontend e do Backend ao mesmo tempo).*
 
-#### 2. Iniciar o Aplicativo (Frontend):
+2. Para iniciar a interface web no navegador:
 ```bash
 npm run web
 ```
-*(O Expo iniciará e abrirá automaticamente o aplicativo no seu navegador).*
 
-#### 3. Iniciar o Servidor (Backend):
-Para rodar o backend junto com o frontend:
-1. Clique no botão de **`+`** no canto superior direito da janela do terminal no VS Code para abrir um segundo terminal.
-2. No segundo terminal, execute:
+3. (Opcional) Para subir a API REST localmente na porta 3000, execute em outro terminal:
 ```bash
 npm run backend
 ```
-*(O servidor iniciará em `http://localhost:3000`).*
 
----
+### Observações sobre testes e avaliação
 
-### Método Manual (Entrando nas subpastas)
+- **Seletor de perfil no topo:** nesta entrega parcial existe um seletor (`Filho (Léo)` / `Pais (Controle)`) para facilitar o teste dos dois lados na mesma sessão sem precisar cadastrar contas antes.
+- **Execução Web vs. Expo Go:** o projeto usa Expo SDK 52, enquanto o aplicativo Expo Go nas lojas atualizou para o SDK 58, causando incompatibilidade ao escanear o QR Code em celulares físicos. Por isso, a forma recomendada para testar é pelo navegador (`npm run web`) ou pelo link hospedado no Render.
 
-Caso prefira entrar individualmente em cada pasta:
+## Próximos passos (entrega final)
 
-- **Frontend:**
-  ```bash
-  cd frontend
-  npm install
-  npm run web
-  ```
-- **Backend:**
-  ```bash
-  cd backend
-  npm install
-  npm run dev
-  ```
+- Implementação das telas de Login e Cadastro (RF01 / RNF03), substituindo o seletor temporário no topo pela identificação automática do perfil (Dependente ou Responsável).
+- Autenticação com criptografia de senhas e sessão por token entre frontend e backend.
+- Conexão definitiva com o cluster MongoDB Atlas em produção.
 
----
+## Integrantes
 
-## 🤝 Fluxo de Trabalho em Equipe no Git (Regras)
-
-Para evitar sobrescrita de código e conflitos entre os membros:
-
-1. **Atualizar o repositório local com as últimas alterações:**
-   ```bash
-   git checkout main
-   git pull origin main
-   ```
-
-2. **Criar uma branch individual para cada tarefa (nunca programar direto na main):**
-   ```bash
-   git checkout -b feature/nome-da-tarefa
-   ```
-
-3. **Verificar o que foi alterado e salvar o commit:**
-   ```bash
-   git status
-   git add .
-   git commit -m "tipo: descricao clara do que foi desenvolvido"
-   ```
-
-4. **Enviar a branch para o GitHub:**
-   ```bash
-   git push -u origin feature/nome-da-tarefa
-   ```
-
-5. **Abrir Pull Request (PR):**  
-   Acesse [github.com/joaopedropenna/FinTrack](https://github.com/joaopedropenna/FinTrack), clique no botão **Compare & pull request** e comunique a equipe para revisão.
-
----
-
-### 💡 Nota da Equipe: Lista de "Colaboradores" na Barra Lateral do GitHub
-Na página inicial do repositório, na barra lateral direita, existe uma seção chamada **Colaboradores** (*Contributors* em inglês):
-- Essa seção contabiliza apenas **autores que já enviaram commits de código**.
-- Portanto, mesmo que você já tenha aceitado o convite de colaborador, o seu nome e foto só aparecerão nessa lista lateral **após o seu primeiro `git push`** ser enviado (o contador mudará para *Colaboradores 2*, *Colaboradores 3* sucessivamente conforme cada integrante do grupo comitar).
-- Desde que o seu convite tenha sido aceito em *Settings > Collaborators*, o seu acesso de envio e trabalho em equipe já está liberado!
+- Gabriel de Almeida Rezende Nunes
+- Guilherme de Oliveira Ferreira
+- João Pedro Penna de Oliveira Silva
+- João Vitor Dias de Almeida
+- Thiago Alves do Nascimento
+- Thúlio da Silva Alves
