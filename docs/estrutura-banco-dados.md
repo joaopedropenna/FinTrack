@@ -26,7 +26,7 @@ Armazena dados cadastrais, papel no sistema (`tipo`), vínculo parental (`respon
   * `responsavelId` (`ObjectId` ref. `Usuario`, opcional/condicional para dependentes)
   * `controlePais` (objeto embutido com regras/limites/aprovação parental)
   * `pontos` (`Number`, padrão `0`)
-  * `ofensivaDias` (`Number`, padrão `0`)
+  * `ofensiva` (`Number`, padrão `0`)
   * `timestamps` (`createdAt`, `updatedAt`)
 
 ### 2. `Conta` (`backend/src/models/Conta.js`)
@@ -36,7 +36,7 @@ Representa as contas/carteiras financeiras vinculadas a um usuário (`usuarioId`
   * `usuarioId` (`ObjectId` ref. `Usuario`, obrigatório)
   * `nome` / `descricao` (`String`)
   * `saldo` (`Number`, padrão `0`)
-  * `tipoConta` (`String`, ex.: `"carteira"`, `"conta"`, `"cofrinho"`)
+  * `tipo` (`String`, ex.: `"carteira"`, `"conta"`, `"cofrinho"`)
   * `timestamps` (`createdAt`, `updatedAt`)
 
 ### 3. `Transacao` (`backend/src/models/Transacao.js`)
@@ -68,7 +68,7 @@ Registra objetivos financeiros individuais de cada usuário.
 
 ## Comportamento sem o MongoDB Atlas conectado
 
-Quando a aplicação roda **sem conexão ativa com o MongoDB Atlas** (ex.: `MONGO_URI` ausente ou falha na conexão em `src/config/db.js`):
+Quando a aplicação roda **sem conexão ativa com o MongoDB Atlas** (ex.: `MONGODB_URI` ausente ou falha na conexão em `src/config/db.js`):
 
 * **Rotas de transações e metas:** devolvem **dados fixos (*mock* / fallback)** em memória ou respostas estáticas em vez de persistir ou ler documentos reais do banco.
 * **Rotas de aprovação (`aprovacaoController.js`):** **falham** (erro de conexão/query ou ausência de dados persistidos/documentos pendentes no banco), pois dependem diretamente da persistência e consulta real aos registros no MongoDB.
