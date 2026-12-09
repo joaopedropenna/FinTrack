@@ -1,54 +1,57 @@
 const mongoose = require('mongoose');
 
-const UsuarioSchema = new mongoose.Schema({
-  nome: {
-    type: String,
-    required: true,
-    trim: true
+const ControlePaisSchema = new mongoose.Schema(
+  {
+    exigirAprovacaoDespesa: { type: Boolean, default: true },
+    limiteGastoMensal: { type: Number, default: 0 },
+    permitirNovaMeta: { type: Boolean, default: true },
   },
-  email: {
-    type: String,
-    required: true,
-    unique: true,
-    lowercase: true,
-    trim: true
+  { _id: false }
+);
+
+const UsuarioSchema = new mongoose.Schema(
+  {
+    nome: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    senha: {
+      type: String,
+      required: true,
+    },
+    tipo: {
+      type: String,
+      enum: ['responsavel', 'dependente'],
+      required: true,
+      default: 'dependente',
+    },
+    responsavelId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Usuario',
+      default: null,
+    },
+    controlePais: {
+      type: ControlePaisSchema,
+      default: () => ({}),
+    },
+    pontos: {
+      type: Number,
+      default: 0,
+    },
+    ofensiva: {
+      type: Number,
+      default: 0,
+    },
   },
-  idade: {
-    type: Number,
-    required: true
-  },
-  senha: {
-    type: String,
-    required: true
-  },
-  tipo: {
-    type: String,
-    enum: ['Dependente', 'Responsavel'],
-    default: 'Dependente'
-  },
-  cpf: {
-    type: String,
-    sparse: true // Apenas para Responsavel
-  },
-  limiteGastoDiario: {
-    type: Number,
-    default: 50.0 // Conforme protótipo do Figma
-  },
-  plano: {
-    type: String,
-    enum: ['Basic', 'Premium'],
-    default: 'Basic'
-  },
-  pontos: {
-    type: Number,
-    default: 150 // Conforme protótipo do Figma (150 Pontos)
-  },
-  streakDias: {
-    type: Number,
-    default: 7 // Conforme protótipo do Figma (7 dias de ofensiva)
-  }
-}, {
-  timestamps: true
-});
+  { timestamps: true }
+);
 
 module.exports = mongoose.model('Usuario', UsuarioSchema);
