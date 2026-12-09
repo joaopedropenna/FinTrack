@@ -1,316 +1,216 @@
-# 📘 Manual Técnico Parcial — FinTrack
+# Manual Técnico Parcial — FinTrack
 
 **Projeto:** FinTrack — Aplicativo para educação financeira de crianças e adolescentes  
 **Disciplina:** Práticas Extensionistas Integradoras III  
 **Docente:** Profa. Ma. Laila Alves Santos  
-**Equipe:**
-- Gabriel de Almeida Rezende Nunes
-- Guilherme de Oliveira Ferreira
-- João Pedro Penna de Oliveira Silva
-- João Vitor Dias de Almeida
-- Thiago Alves do Nascimento
-- Thúlio da Silva Alves
+**Equipe:** Gabriel de Almeida Rezende Nunes, Guilherme de Oliveira Ferreira, João Pedro Penna de Oliveira Silva, João Vitor Dias de Almeida, Thiago Alves do Nascimento e Thúlio da Silva Alves
+
+**Versão:** 1.1  
+**Data:** 08/12/2026  
+**Repositório:** https://github.com/joaopedropenna/FinTrack.git
+
+**Seções selecionadas:** opção C — Arquitetura básica; opção B1 — Referência da API.
 
 ---
 
-# SEÇÃO 1: ARQUITETURA DA SOLUÇÃO E MODELAGEM DE DADOS
+## 1. Público-alvo e tarefas
 
-## 1.1 Visão Geral da Arquitetura do Sistema
+Este manual destina-se a desenvolvedores que precisem compreender, dar continuidade ou realizar manutenção no FinTrack, especialmente integrantes que assumam tarefas no frontend ou no backend.
 
-O **FinTrack** adota uma arquitetura em camadas baseada no modelo Cliente-Servidor (Client-Server Architecture) com separação clara entre a interface visual (frontend) e as regras de negócio (backend). O projeto foi organizado no padrão de repositório unificado (**Monorepo**), agrupando os módulos de frontend móvel/web e o servidor REST backend sob o mesmo ciclo de versionamento.
+Ao final da leitura, essa pessoa deverá conseguir:
 
-### Diagrama Arquitetural da Solução
+- compreender a organização do sistema, a comunicação entre frontend, API e camada de persistência e as responsabilidades de cada componente (resolvido na seção 2);
+- consultar as rotas da API, identificar os parâmetros aceitos, interpretar as respostas e diagnosticar os principais erros dos serviços de transações, metas e aprovações (resolvido na seção 3).
+
+Este documento aprofunda a arquitetura e a referência dos serviços. As instruções para instalação e execução local estão no [README do projeto](../README.md).
+
+## 2. Arquitetura básica (opção C)
+
+### Visão geral
+
+O FinTrack utiliza uma arquitetura cliente-servidor organizada em um monorepositório (monorepo). O frontend, desenvolvido com React Native e Expo, apresenta as funcionalidades para os perfis Dependente e Responsável. A comunicação com o backend ocorre por requisições HTTP que transportam dados em JSON. O backend, construído com Node.js e Express, disponibiliza as rotas REST e executa a lógica dos controladores. A camada de persistência utiliza Mongoose para acessar o MongoDB. Quando a conexão com o banco não está disponível, há mecanismos de contingência em memória e estado local no frontend, conforme o fluxo utilizado.
+
+### Componentes e responsabilidades
+
+| Componente | Responsabilidade | Tecnologia e versão identificada | Pasta no repositório |
+|---|---|---|---|
+| Aplicação cliente | Apresentar as telas do Dependente e do Responsável, gerenciar estado e consumir os serviços | React Native 0.76.5, Expo SDK 52, React 18.3.1 | `frontend/` |
+| Contexto financeiro | Centralizar dados de saldo, metas, transações, aprovações e chamadas à API; manter contingência local no cliente | React Context API e Hooks | `frontend/src/context/FinanceContext.js` |
+| Telas da aplicação | Exibir dashboard, metas, conteúdos educativos, despesas e painel parental | React Native | `frontend/src/screens/` |
+| Servidor HTTP e roteamento | Inicializar o Express, configurar middlewares e associar os caminhos às rotas | Node.js e Express 4.21.2 | `backend/src/server.js` |
+| Rotas REST | Definir os métodos HTTP e encaminhar as requisições aos controladores | Express Router | `backend/src/routes/` |
+| Controladores | Validar entradas e executar as operações de transações, metas e aprovações | JavaScript / Node.js | `backend/src/controllers/` |
+| Modelos de dados | Definir os esquemas e regras de validação dos documentos persistidos | Mongoose 8.8.2 | `backend/src/models/` |
+| Configuração de banco | Tentar estabelecer a conexão com a instância MongoDB configurada | MongoDB e Mongoose | `backend/src/config/db.js` |
+| Banco de dados | Persistir documentos de usuários, contas, transações e metas quando conectado | MongoDB; conexão via URI configurável | Serviço externo, configurado por `MONGODB_URI` |
+
+### Diagrama
 
 ```mermaid
 flowchart TD
-    subgraph Cliente ["Camada de Apresentação (Frontend)"]
-        UI["React Native + Expo SDK\n(Android / iOS / Web)"]
-        State["Gerenciamento de Estado\n(FinanceContext / Hooks)"]
-        UI <--> State
+    subgraph Cliente["Camada de apresentação — frontend"]
+        UI["Telas React Native / Expo"]
+        FC["FinanceContext<br/>estado e chamadas HTTP"]
+        UI <--> FC
     end
 
-    subgraph Servidor ["Camada de Aplicação (Backend REST)"]
-        API["Node.js + Express\n(Rotas RESTful)"]
-        Controllers["Controladores de Negócio\n(Transações, Metas, Aprovações)"]
-        Mongoose["Mongoose ODM\n(Mapeamento de Esquemas)"]
-        API --> Controllers --> Mongoose
+    subgraph Servidor["Camada de aplicação — backend"]
+        Express["Node.js + Express<br/>server.js"]
+        Rotas["Rotas REST<br/>transações, metas e aprovações"]
+        Ctrl["Controladores<br/>regras e validações"]
+        Modelos["Modelos Mongoose"]
+        Express --> Rotas --> Ctrl --> Modelos
     end
 
-    subgraph Dados ["Camada de Persistência (Database Cloud)"]
-        DB[("MongoDB Atlas\nCluster NoSQL")]
-    end
-
-    State -->|"Requisições HTTP / JSON (Axios/Fetch)"| API
-    Mongoose -->|"Protocolo MongoDB Wire"| DB
+    Banco[("MongoDB<br/>configurado por MONGODB_URI")]
+    FC -->|"HTTP / JSON"| Express
+    Modelos --> Banco
+    FC -.->|"Contingência local"| Local["Estado em memória no frontend"]
+    Ctrl -.->|"Fallback em memória<br/>em operações específicas"| Mock["Dados simulados no backend"]
 ```
 
-### Componentes Principais da Arquitetura:
+### Decisões técnicas
 
-1. **Camada de Apresentação (`frontend/`):**
-   - Construída utilizando **React Native com Expo SDK 52**, permitindo renderização nativa para smartphones e execução web no navegador a partir de uma única base de código em JavaScript ES6+.
-   - Gerenciamento de estado reativo e centralizado através de Context API (`FinanceContext`), garantindo atualização instantânea do saldo, limites e fila de aprovações.
-   - Navegação por abas focada na experiência do jovem (*Início, Metas, Aprender, Perfil*) com bloqueio de acesso do dependente às funções administrativas dos pais.
+1. **Frontend multiplataforma com React Native e Expo:** permite manter uma base de código para a interface móvel e a versão web. O Expo também simplifica a execução e a validação durante o desenvolvimento.
+2. **Backend separado por rotas, controladores e modelos:** essa divisão organiza os caminhos HTTP, as regras de negócio e a estrutura dos dados, facilitando a manutenção independente de cada parte.
+3. **Persistência com MongoDB e contingência:** o Mongoose define os modelos usados pelo backend. A aplicação também possui dados simulados e estado local para permitir alguns fluxos de demonstração quando o serviço de persistência ou a API não está disponível. A contingência não deve ser confundida com sincronização garantida dos dados.
 
-2. **Camada de Serviços / API (`backend/`):**
-   - Construída sobre o ecossistema **Node.js com Express**, estruturada em camadas bem definidas: *Rotas (Routes)*, *Controladores (Controllers)* e *Modelos (Models)*.
-   - Comunicação stateless via protocolo HTTP, utilizando JSON como padrão de intercâmbio de dados.
-   - Mecanismo de contingência (fallback) em memória para execução e testes de bancada durante o desenvolvimento offline ou sem cluster MongoDB local.
+**Estado da integração com o banco:** o backend tenta conectar-se ao MongoDB usando `MONGODB_URI` ou, na ausência dessa variável, `mongodb://localhost:27017/fintrack`. O código recebido não comprova que o cluster MongoDB Atlas esteja conectado em produção. A conexão definitiva com o Atlas permanece como etapa prevista.
 
-3. **Camada de Persistência (Banco de Dados):**
-   - Hospedada na nuvem através do **MongoDB Atlas**, provendo escalabilidade horizontal, alta disponibilidade e flexibilidade para modelos de dados de documentos hierárquicos (como o relacionamento entre dependentes e transações).
+## 3. Referência da API (opção B1)
 
-### Estrutura do Monorepo
+### Visão geral
 
-```text
-FinTrack/
-├── frontend/                   # Aplicativo React Native (Expo SDK 52 / Web PWA)
-│   ├── App.js                  # Casca responsiva e roteamento por perfil
-│   ├── public/                 # Manifesto PWA, Service Worker e ícones
-│   └── src/
-│       ├── components/         # Componentes reutilizáveis (ex: BottomNavBar)
-│       ├── context/            # Estado global reativo (FinanceContext)
-│       └── screens/            # Telas do Dependente e Painel dos Pais
-├── backend/                    # API RESTful (Node.js + Express + Mongoose)
-│   └── src/
-│       ├── config/             # Conexão com MongoDB Atlas e fallback em memória
-│       ├── controllers/        # Regras de negócio (transações, metas, aprovações)
-│       ├── models/             # Schemas Mongoose (Usuario, Conta, Transacao, Meta)
-│       ├── routes/             # Definição dos endpoints REST
-│       └── server.js           # Ponto de entrada do servidor HTTP
-├── docs/                       # Documentação técnica, diagramas e requisitos
-├── package.json                # Scripts unificados do monorepo (install:all, web, backend)
-└── README.md                   # Apresentação pública e guia de execução
+Esta seção documenta as rotas encontradas no backend do FinTrack para verificação de saúde, transações, metas e aprovações.
+
+- **Endereço-base local:** `http://localhost:3000`.
+- **Formato:** requisições e respostas em JSON, quando há corpo ou conteúdo de resposta.
+- **Autenticação:** a API ainda não possui autenticação. As rotas documentadas não exigem token ou sessão.
+- **Cabeçalho para envio de JSON:** `Content-Type: application/json`.
+- **Rotas de aprovação:** o backend atualiza o campo `status` da despesa. O PATCH não executa débito do saldo; o ajuste de saldo observado no fluxo atual é realizado pelo frontend.
+
+### GET `/api/health`
+
+Verifica se o servidor da API está ativo.
+
+**Parâmetros:** não possui parâmetros de rota, query ou corpo.
+
+**Exemplo de requisição:**
+
+```http
+GET /api/health
 ```
 
----
-
-## 1.2 Justificativa Tecnológica (Alinhamento com a Matriz de Decisão)
-
-A seleção tecnológica do FinTrack baseou-se em critérios quantitativos avaliados através de uma Matriz de Decisão Ponderada, onde o ecossistema **React Native + Node.js (JavaScript ES6+)** obteve a pontuação máxima de **100 pontos**, superando as alternativas *Flutter + Django* (96 pontos) e *Kotlin Nativo* (52 pontos).
-
-Os fatores determinantes que orientaram a decisão arquitetural foram:
-
-1. **Manutenibilidade (Peso 1 - Mais crítico):** A unificação do ecossistema técnico em JavaScript/ES6+ no Frontend e no Backend simplifica a evolução do software, reduz a necessidade de alternar entre linguagens diferentes e permite que qualquer membro da equipe trabalhe tanto no frontend quanto no backend.
-2. **Curva de Aprendizado e Custo (Peso 2):** O conhecimento consolidado do grupo no ecossistema Web/JavaScript minimizou riscos de atraso de cronograma em comparação com o aprendizado simultâneo de linguagens como Dart e Python.
-3. **Multiplataforma Ágil com Expo SDK:** O uso do Expo permite validação imediata em dispositivos móveis reais via *Expo Go* (leitura de QR Code) e execução web simultânea sem necessidade de emuladores pesados de Android Studio/Xcode.
-
----
-
-## 1.3 Modelagem de Dados e Diagrama de Classes
-
-A estrutura lógica do FinTrack fundamenta-se no paradigma orientado a objetos com herança e associações bem delimitadas, modelando os dois atores principais do sistema: o **Dependente** (criança/jovem) e o **Responsável** (pais).
-
-### Diagrama de Classes UML
-
-```mermaid
-classDiagram
-    class Usuario {
-        -String nome
-        -String email
-        -int idade
-        -String senha
-        +cadastrar() void
-        +autenticar(String senha) boolean
-    }
-
-    class Responsavel {
-        -String cpf
-        +assinarPlano() void
-    }
-
-    class Dependente {
-        -float limiteGastoDiario
-        +solicitarAprovacao() void
-    }
-
-    class ControlePais {
-        -boolean planoAtivo
-        -float mensalidade
-        -float limiteMaximo
-        +definirLimite() void
-        +aprovarGasto() boolean
-    }
-
-    class Conta {
-        -float saldo
-        -float rendimentoSemanal
-        +consultarSaldo() float
-        +creditar(float valor) void
-        +debitar(float valor) void
-    }
-
-    class Transacao {
-        -String descricao
-        -float valor
-        -String categoria
-        -String tipo
-        -String status
-        -Date data
-        +registrar() void
-    }
-
-    class Meta {
-        -String titulo
-        -float valorAtual
-        -float valorTotal
-        -String icone
-        -String cor
-        +calcularProgresso() int
-    }
-
-    Usuario <|-- Responsavel : Herança
-    Usuario <|-- Dependente : Herança
-    Responsavel "1" --> "0..1" ControlePais : Contrata
-    Dependente "1" --> "1" Conta : Possui
-    Conta "1" *-- "0..*" Transacao : Contém
-    Dependente "1" --> "0..*" Meta : Estabelece
-```
-
-### Descrição das Entidades e Relacionamentos:
-
-* **`Usuario` (Classe Base):** Reúne as credenciais e dados fundamentais de identificação (`nome`, `email`, `idade`, `senha`).
-* **`Dependente` (Especialização de `Usuario`):** Representa o usuário final de educação financeira. Possui atributos operacionais como `limiteGastoDiario` e a operação `solicitarAprovacao()`.
-* **`Responsavel` (Especialização de `Usuario`):** Representa o guardião/pai. Possui `cpf` para fins de assinatura e o método `assinarPlano()`.
-* **`ControlePais` (Módulo Premium):** Ativado mediante contratação pelo Responsável, disponibiliza métodos de controle parental (`definirLimite()` e `aprovarGasto()`).
-* **`Conta`:** Entidade vinculada unicamente ao Dependente, responsável por armazenar o saldo e executar as operações de adicionar (`creditar`) ou gastar (`debitar`).
-* **`Transacao`:** Registros imutáveis de entradas e despesas vinculadas a uma Conta, possuindo controle de ciclo de vida (`Pendente`, `Aprovada`, `Negada`) para despesas solicitadas que demandem autorização parental.
-* **`Meta`:** Registros de objetivos de poupança com barra de evolução proporcional (ex: Videogame, Bicicleta).
-
----
-
-## 1.4 Rastreabilidade de Requisitos do Sistema
-
-Para evidenciar o atendimento aos critérios de engenharia de software, o mapeamento entre os requisitos formais e os módulos implementados foi estruturado em duas categorias:
-
-### A. Requisitos Funcionais (RF)
-
-| Código | Requisito Oficial | Componente / Implementação Técnica |
-|---|---|---|
-| **RF01** | Cadastro de usuários e seleção de versão (Basic/Premium) | Modelagem pronta em `Usuario.js` (`Dependente` e `Responsavel` com campo `plano`). **Escopo parcial:** telas de Login e Cadastro com seleção automática de perfil planejadas para a **entrega final** (atualmente simulado pelo seletor de perfil no topo). |
-| **RF02** | Estabelecimento de metas financeiras | `Meta.js`, tela `MetasScreen.js` e cards com barra de progresso proporcional no dashboard. |
-| **RF03** | Registro e visualização de gastos diários | `NovaDespesaScreen.js` com teclado numérico em tela, categorização e display de limite. |
-| **RF04** | Dicas financeiras inteligentes (IA) | Card "Dica do Dia com IA" integrado ao dashboard (`HomeScreen.js`). |
-| **RF05** | Notificações e materiais educativos sobre finanças | `AprenderScreen.js` com minutagem de vídeos educativos e sistema de pontuação gamificada. |
-| **RF06** | Operação em modo offline / contingência | Mecanismo de fallback em memória no backend e estado local via Context API. |
-| **RF08** | Funcionalidades de controle parental (Premium) | `PainelPaisScreen.js`, rotas `/api/aprovacoes` e ações de aprovar/negar despesas em tempo real. |
-
-### B. Requisitos Não Funcionais (RNF)
-
-| Código | Requisito Oficial | Componente / Implementação Técnica |
-|---|---|---|
-| **RNF01** | Tempo de resposta inferior a 1 segundo | Arquitetura REST stateless com Node.js/Express e respostas JSON compactas. |
-| **RNF02** | Interface intuitiva e interativa | Aplicativo React Native fiel ao protótipo de alta fidelidade do Figma, com componentes táteis e layout responsivo. |
-| **RNF03** | Acesso por senha ou autenticação segura | Modelagem de credenciais e separação estrita de perfis prontas. **Escopo parcial:** fluxo visual de Login e autenticação via token planejados para a **entrega final** do projeto. |
-| **RNF04** | Proteção e backup de dados em nuvem | Banco de dados hospedado em nuvem com réplicas e backup automatizado via MongoDB Atlas. |
-
----
-
-# SEÇÃO 2: ESPECIFICAÇÃO DE SERVIÇOS (APIs) E PROCEDIMENTOS TÉCNICOS
-
-## 2.1 Padrão Arquitetural da API RESTful
-
-A camada de serviços do FinTrack foi concebida sob o padrão **REST (Representational State Transfer)**, operando de forma desacoplada do cliente frontend. As comunicações utilizam o protocolo HTTP/HTTPS, com dados enviados e recebidos formatados exclusivamente em **JSON (JavaScript Object Notation)**.
-
-### Convenções Adotadas:
-- **Métodos HTTP Semânticos:**
-  - `GET`: Recuperação e consulta de recursos (apenas leitura, sem alterar dados no sistema).
-  - `POST`: Criação de novos registros (novas transações e metas).
-  - `PATCH`: Modificação parcial de recursos (aprovação ou negação de status de uma despesa).
-- **Códigos de Resposta HTTP Padronizados:**
-  - `200 OK`: Requisição processada com sucesso.
-  - `201 Created`: Novo recurso criado com êxito.
-  - `400 Bad Request`: Requisição inválida, campos obrigatórios ausentes ou valores fora das regras de validação.
-  - `404 Not Found`: Recurso não localizado pelo identificador informado.
-  - `500 Internal Server Error`: Erro inesperado no processamento do servidor.
-
----
-
-## 2.2 Tabela Resumo dos Endpoints da API
-
-| Método | Rota | Descrição | Status de Sucesso | Status de Erro |
-| :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Verifica disponibilidade e status da API | `200 OK` | `500 Internal Server Error` |
-| `GET` | `/api/transacoes` | Lista as transações financeiras registradas | `200 OK` | `500 Internal Server Error` |
-| `POST` | `/api/transacoes` | Cadastra uma nova solicitação de despesa (RF03) | `201 Created` | `400 Bad Request`, `500 Internal Server Error` |
-| `GET` | `/api/metas` | Consulta metas de poupança e progresso percentual (RF02) | `200 OK` | `500 Internal Server Error` |
-| `GET` | `/api/aprovacoes/pendentes` | Lista solicitações de gastos pendentes de aprovação parental (RF08) | `200 OK` | `500 Internal Server Error` |
-| `PATCH` | `/api/aprovacoes/:id/aprovar` | Aprova despesa (`Aprovada`) e debita saldo do dependente | `200 OK` | `400 Bad Request`, `404 Not Found`, `500 Internal Server Error` |
-| `PATCH` | `/api/aprovacoes/:id/negar` | Nega despesa (`Negada`) mantendo o saldo inalterado | `200 OK` | `400 Bad Request`, `404 Not Found`, `500 Internal Server Error` |
-
----
-
-## 2.3 Catálogo e Especificação dos Endpoints
-
-### 1. Verificação de Saúde da API
-- **Rota:** `GET /api/health`
-- **Descrição:** Rota de teste rápido para verificar se a API está online e funcionando.
-- **Resposta Esperada (`200 OK`):**
+**Resposta de sucesso:** `200 OK`, com status, nome da aplicação, versão e data/hora da resposta.
 
 ```json
 {
   "status": "online",
   "app": "FinTrack API",
   "version": "1.0.0",
-  "timestamp": "2026-11-22T21:00:00.000Z"
+  "timestamp": "2026-12-08T12:00:00.000Z"
 }
+```
 
-2. Gestão de Transações (/api/transacoes)
-Listar Transações: GET /api/transacoes
+**Erros possíveis:** `500 Internal Server Error` em caso de falha inesperada no servidor.
 
-Descrição: Retorna o histórico de transações financeiras registradas.
+### GET `/api/transacoes`
 
-Resposta (200 OK):
+Lista as transações financeiras.
 
-JSON
+**Parâmetros:** não possui parâmetros de rota, query ou corpo.
+
+**Exemplo de requisição:**
+
+```http
+GET /api/transacoes
+```
+
+**Resposta de sucesso:** `200 OK`, com uma lista de transações. Cada item pode conter identificador, descrição, valor, categoria, tipo, status e data. Se a consulta ao banco falhar ou não retornar registros, o controlador pode responder com dados simulados em memória.
+
+```json
 [
   {
-    "id": "6740ea318c",
-    "descricao": "Jogo Digital",
+    "id": "1",
+    "descricao": "Jogos",
     "valor": 70.00,
     "categoria": "Jogos",
     "tipo": "Despesa",
     "status": "Pendente",
-    "data": "2026-11-22T21:00:00.000Z"
+    "data": "2026-12-08T12:00:00.000Z"
   }
 ]
-Cadastrar Nova Despesa: POST /api/transacoes
+```
 
-Descrição: Registra uma nova solicitação de despesa criada pelo dependente após validar campos obrigatórios e valor (RF03).
+**Erros possíveis:** o controlador utiliza os dados simulados em memória quando ocorre uma falha na consulta, em vez de retornar um código de erro HTTP nesse caso.
 
-Corpo da Requisição (Request Body):
+### POST `/api/transacoes`
 
-JSON
+Registra uma solicitação de despesa. A rota valida a descrição e o valor antes de criar a transação.
+
+**Parâmetros do corpo da requisição:**
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `descricao` | Texto (`string`) | Sim | Descrição da despesa. Não pode estar ausente, vazia ou conter somente espaços. |
+| `valor` | Número (`number`) ou valor conversível para número | Sim | Valor da despesa. Deve ser numérico, finito e maior que zero. |
+| `categoria` | Texto (`string`) | Não | Categoria da despesa. Se omitida ou avaliada como falsa, o backend utiliza `Outros`. |
+
+**Exemplo de requisição:**
+
+```http
+POST /api/transacoes
+Content-Type: application/json
+```
+
+```json
 {
   "descricao": "Jogo Digital",
   "valor": 70.00,
   "categoria": "Jogos"
 }
-Resposta (201 Created):
+```
 
-JSON
+**Resposta de sucesso:** `201 Created`, com o registro criado. A transação é criada como tipo `Despesa` e status `Pendente`.
+
+```json
 {
-  "id": "6740ea318c",
+  "_id": "6740ea318c00000000000001",
   "descricao": "Jogo Digital",
   "valor": 70.00,
   "categoria": "Jogos",
   "tipo": "Despesa",
-  "status": "Pendente",
-  "data": "2026-11-22T21:00:00.000Z"
+  "status": "Pendente"
 }
-Erro de Validação (400 Bad Request): Retornado quando descricao está vazia/ausente ou valor é inválido/menor ou igual a zero:
+```
 
-JSON
+**Erros possíveis:**
+
+- `400 Bad Request`: descrição ausente, não textual, vazia ou composta somente por espaços; valor ausente, vazio, não numérico, não finito, igual a zero ou negativo. A resposta é:
+
+```json
 {
-  "error": "Descrição é obrigatória e o valor deve ser maior que zero."
+  "error": "Valor inválido."
 }
-3. Gestão de Metas de Poupança (/api/metas)
-Consultar Metas: GET /api/metas
+```
 
-Descrição: Retorna as metas de poupança cadastradas, com cálculo de progresso percentual (RF02).
+- `500 Internal Server Error`: erro externo ao fluxo de validação durante o processamento da requisição. Se a gravação no banco falhar dentro da tentativa de persistência, o controlador tenta criar o registro no fallback em memória e pode responder `201 Created`.
 
-Resposta (200 OK):
+### GET `/api/metas`
 
-JSON
+Consulta as metas cadastradas.
+
+**Parâmetros:** não possui parâmetros de rota, query ou corpo.
+
+**Exemplo de requisição:**
+
+```http
+GET /api/metas
+```
+
+**Resposta de sucesso:** `200 OK`, com uma lista de metas. O controlador retorna dados simulados se a consulta não encontrar registros ou se ocorrer falha na consulta ao banco.
+
+```json
 [
   {
     "id": "1",
@@ -318,107 +218,212 @@ JSON
     "valorAtual": 210.00,
     "valorTotal": 350.00,
     "porcentagem": 60,
-    "cor": "#004590",
-    "icone": "gamepad"
-  },
-  {
-    "id": "2",
-    "titulo": "Bicicleta nova",
-    "valorAtual": 90.00,
-    "valorTotal": 600.00,
-    "porcentagem": 15,
-    "cor": "#2b88c0",
-    "icone": "bicycle"
+    "icone": "🎮",
+    "cor": "#004590"
   }
 ]
-4. Controle Parental e Aprovações (/api/aprovacoes — RF08)
-Listar Solicitações Pendentes: GET /api/aprovacoes/pendentes
+```
 
-Descrição: Retorna todas as solicitações de gastos pendentes aguardando decisão dos responsáveis.
+**Erros possíveis:** o controlador utiliza a lista simulada em memória quando ocorre uma falha na consulta, em vez de retornar um código de erro HTTP nesse caso.
 
-Resposta (200 OK):
+### POST `/api/metas`
 
-JSON
+Cria uma meta no backend. A rota está implementada, embora a interface atual mantenha suas metas em estado local e não esteja integrada a esse endpoint.
+
+**Parâmetros do corpo da requisição:**
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `titulo` | Texto (`string`) | Sim | Título da meta, obrigatório no modelo Mongoose. |
+| `valorTotal` | Número (`number`) ou valor conversível para número | Sim | Valor total pretendido para a meta, obrigatório no modelo. |
+| `valorAtual` | Número (`number`) ou valor conversível para número | Não | Valor já acumulado. O controlador utiliza `0` quando o campo é omitido ou avaliado como falso. |
+| `icone` | Texto (`string`) | Não | Ícone associado à meta. Padrão do controlador: `🎯`. |
+| `cor` | Texto (`string`) | Não | Cor associada à meta. Padrão: `#004590`. |
+
+**Exemplo de requisição:**
+
+```http
+POST /api/metas
+Content-Type: application/json
+```
+
+```json
+{
+  "titulo": "Comprar uma bicicleta",
+  "valorAtual": 90,
+  "valorTotal": 600,
+  "icone": "🚲",
+  "cor": "#2b88c0"
+}
+```
+
+**Resposta de sucesso:** `201 Created`, com o documento criado.
+
+**Erros possíveis:** `500 Internal Server Error` quando ocorre falha ao criar ou salvar a meta. O controlador responde com:
+
+```json
+{
+  "error": "Erro ao criar meta"
+}
+```
+
+### GET `/api/aprovacoes/pendentes`
+
+Lista as despesas que aguardam avaliação do responsável. O controlador filtra transações do tipo `Despesa` com status `Pendente`, ordenadas pela data em ordem decrescente.
+
+**Parâmetros:** não possui parâmetros de rota, query ou corpo.
+
+**Exemplo de requisição:**
+
+```http
+GET /api/aprovacoes/pendentes
+```
+
+**Resposta de sucesso:** `200 OK`, com uma lista de despesas pendentes.
+
+```json
 [
   {
-    "id": "6740ea318c",
+    "_id": "6740ea318c00000000000001",
     "descricao": "Jogo Digital",
     "valor": 70.00,
     "categoria": "Jogos",
     "tipo": "Despesa",
     "status": "Pendente",
-    "data": "2026-11-22T21:00:00.000Z"
+    "data": "2026-12-08T12:00:00.000Z"
   }
 ]
-Aprovar Despesa: PATCH /api/aprovacoes/:id/aprovar
+```
 
-Descrição: Localiza a transação por :id, atualiza o status para Aprovada e debita o valor do saldo do dependente.
+**Erros possíveis:** `500 Internal Server Error` quando ocorre falha na consulta. A resposta contém:
 
-Resposta (200 OK):
-
-JSON
+```json
 {
-  "message": "Transação aprovada com sucesso!",
-  "id": "6740ea318c",
-  "status": "Aprovada"
+  "error": "Não foi possível listar as despesas pendentes."
 }
-Negar Despesa: PATCH /api/aprovacoes/:id/negar
+```
 
-Descrição: Localiza a transação por :id, atualiza o status para Negada e mantém o saldo do dependente inalterado.
+### PATCH `/api/aprovacoes/:id/aprovar`
 
-Resposta (200 OK):
+Altera o status de uma despesa pendente para `Aprovada`.
 
-JSON
+**Parâmetros:**
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `id` | Identificador MongoDB (`ObjectId`) em texto | Sim | Identificador da transação informado no caminho da URL. |
+
+**Exemplo de requisição:**
+
+```http
+PATCH /api/aprovacoes/6740ea318c00000000000001/aprovar
+```
+
+**Resposta de sucesso:** `200 OK`, com mensagem de confirmação e a transação atualizada.
+
+```json
 {
-  "message": "Transação negada.",
-  "id": "6740ea318c",
-  "status": "Negada"
+  "message": "Despesa aprovada com sucesso!",
+  "transacao": {
+    "_id": "6740ea318c00000000000001",
+    "status": "Aprovada"
+  }
 }
-Recurso Não Encontrado (404 Not Found): Retornado em PATCH /api/aprovacoes/:id/aprovar ou PATCH /api/aprovacoes/:id/negar quando :id não corresponde a nenhuma despesa existente:
+```
 
-JSON
+**Erros possíveis:**
+
+- `400 Bad Request`: identificador inválido ou registro que não seja do tipo `Despesa`.
+- `404 Not Found`: não existe despesa com o identificador informado.
+- `409 Conflict`: a despesa já foi processada e não está mais pendente.
+- `500 Internal Server Error`: erro interno ao atualizar a despesa.
+
+### PATCH `/api/aprovacoes/:id/negar`
+
+Altera o status de uma despesa pendente para `Negada`.
+
+**Parâmetros:**
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `id` | Identificador MongoDB (`ObjectId`) em texto | Sim | Identificador da transação informado no caminho da URL. |
+
+**Exemplo de requisição:**
+
+```http
+PATCH /api/aprovacoes/6740ea318c00000000000001/negar
+```
+
+**Resposta de sucesso:** `200 OK`, com mensagem de confirmação e a transação atualizada.
+
+```json
 {
-  "error": "Transação não encontrada."
+  "message": "Despesa negada com sucesso!",
+  "transacao": {
+    "_id": "6740ea318c00000000000001",
+    "status": "Negada"
+  }
 }
-2.4 Cenários de Erro (400 Bad Request e 404 Not Found)
-400 Bad Request:
+```
 
-Descrição vazia ou ausente em POST /api/transacoes: Requisição enviada sem descrição válida.
+**Erros possíveis:**
 
-Valor inválido em POST /api/transacoes: Requisição enviada com valor ausente, não numérico, zero ou negativo.
+- `400 Bad Request`: identificador inválido ou registro que não seja do tipo `Despesa`.
+- `404 Not Found`: não existe despesa com o identificador informado.
+- `409 Conflict`: a despesa já foi processada e não está mais pendente.
+- `500 Internal Server Error`: erro interno ao atualizar a despesa.
 
-Parâmetros inválidos na requisição: Dados enviados fora do formato esperado pela validação do controlador.
+**Observação sobre o processamento da aprovação:** no backend atual, os dois endpoints PATCH modificam somente o campo `status` da transação. Eles não debitam o saldo da conta. O `FinanceContext` do frontend atualiza o saldo local após uma resposta de aprovação bem-sucedida. Essa implementação deve ser considerada ao evoluir a regra de negócio para que a operação financeira seja executada e persistida no backend.
 
-404 Not Found:
+### Resumo dos endpoints
 
-Despesa inexistente na aprovação ou negação: Chamada para PATCH /api/aprovacoes/:id/aprovar ou PATCH /api/aprovacoes/:id/negar com :id inexistente.
+| Método | Rota | Finalidade | Sucesso | Principais erros |
+|---|---|---|---|---|
+| `GET` | `/api/health` | Verificar disponibilidade da API | `200` | `500` |
+| `GET` | `/api/transacoes` | Listar transações | `200` | Utiliza fallback em memória em caso de falha |
+| `POST` | `/api/transacoes` | Criar solicitação de despesa | `201` | `400`, `500` |
+| `GET` | `/api/metas` | Consultar metas | `200` | Utiliza lista simulada em caso de falha |
+| `POST` | `/api/metas` | Criar meta no backend | `201` | `500` |
+| `GET` | `/api/aprovacoes/pendentes` | Listar despesas pendentes | `200` | `500` |
+| `PATCH` | `/api/aprovacoes/:id/aprovar` | Marcar despesa como aprovada | `200` | `400`, `404`, `409`, `500` |
+| `PATCH` | `/api/aprovacoes/:id/negar` | Marcar despesa como negada | `200` | `400`, `404`, `409`, `500` |
 
-2.5 Procedimentos de Verificação e Validação Técnica
-Para garantir a confiabilidade da entrega acadêmica e facilitar a avaliação pelo corpo docente, foram implementados os seguintes procedimentos operacionais:
+## 4. Próximas seções previstas
 
-Teste Rápido da API (Smoke Test):
+As seções selecionadas para este manual parcial são **C — Arquitetura básica** e **B1 — Referência da API**. As demais opções do template não fazem parte desta entrega e poderão ser documentadas em versões posteriores.
 
-Com o backend ativo (npm run backend), abra o navegador ou ferramenta de requisições no endpoint http://localhost:3000/api/health. A resposta em JSON confirma que o servidor está rodando corretamente.
-
-Funcionamento Offline e Modo de Contingência (RF06):
-
-Caso o backend seja iniciado sem conexão com a internet ou sem o MongoDB local configurado, o servidor ativa automaticamente dados de teste em memória. Isso permite testar todas as telas e rotas de aprovação normalmente sem interrupção de serviço.
-
-Validação da Interface Gráfica:
-
-Com o comando npm run web, o servidor Metro empacota a aplicação React Native para o navegador, permitindo simulação imediata do comportamento mobile, teclado numérico em tela e alternância de papéis entre Filho e Responsável.
-
-Nota de compatibilidade: A execução web foi adotada como ambiente padrão de avaliação para garantir compatibilidade universal e evitar conflitos de versão do aplicativo cliente Expo Go em celulares físicos (Android/iOS), cuja atualização de SDK está planejada para as próximas etapas de manutenção do projeto.
-
+| Seção prevista | Quando será incluída |
+|---|---|
+| Estrutura do banco de dados (B2), com campos, tipos e relacionamentos detalhados | Próxima versão do manual ou entrega final |
+| Regras de negócio (B3), com rastreabilidade detalhada dos requisitos e pontos de validação | Próxima versão do manual ou entrega final |
+| Implantação no servidor (A), com configuração e publicação completas | Entrega final |
+| Solução de problemas (A), com erros encontrados e procedimentos de correção | Entrega final |
+| Guia de manutenção (A), com procedimentos para evolução do sistema | Entrega final |
 
 ---
 
-## Comandos Git em Markdown
+## Apêndice — Situação da rastreabilidade dos requisitos
 
-```bash
-git checkout main
-git pull origin main
-git checkout -b docs/manual-secao-2
-git add docs/manual-tecnico-parcial.md
-git commit -m "docs: atualiza Secao 2 do manual tecnico com validacoes reais e tabela de endpoints"
-git push -u origin docs/manual-secao-2
+A tabela abaixo registra o vínculo entre requisitos e implementação sem atribuir ao sistema capacidades que ainda não foram concluídas ou medidas.
+
+### Requisitos funcionais
+
+| Código | Requisito | Situação documentada |
+|---|---|---|
+| **RF01** | Cadastro de usuários e seleção de versão (Basic/Premium) | Modelos de usuário existem no backend. Login e cadastro ainda não estão implementados; o projeto utiliza um seletor temporário de perfil. |
+| **RF02** | Estabelecimento de metas financeiras | A interface apresenta metas e barras de progresso. A integração da interface com as rotas de metas ainda não está concluída. |
+| **RF03** | Registro e visualização de gastos diários | Implementado na interface e na API: `POST /api/transacoes` registra solicitações e `GET /api/transacoes` lista registros, com validação dos dados de entrada. |
+| **RF04** | Dicas financeiras inteligentes (IA) | Existe um card fixo de dica na `HomeScreen`. Não há integração com serviço de IA identificada no código analisado. |
+| **RF05** | Notificações e materiais educativos sobre finanças | A tela `AprenderScreen` apresenta conteúdos educativos e pontuação. Não foi identificada implementação de notificações. |
+| **RF06** | Operação em modo offline / contingência | Há fallback em memória no backend para transações e estado local no `FinanceContext` quando a API não está disponível. Isso não representa persistência ou sincronização offline garantida. |
+| **RF08** | Funcionalidades de controle parental (Premium) | O painel parental e as rotas de listagem e atualização de status das aprovações estão implementados. O PATCH do backend altera o status; o débito do saldo ocorre no frontend. |
+
+### Requisitos não funcionais
+
+| Código | Requisito | Situação documentada |
+|---|---|---|
+| **RNF01** | Tempo de resposta inferior a 1 segundo | Ainda não medido. É necessário executar testes de desempenho para verificar o atendimento ao requisito. |
+| **RNF02** | Interface intuitiva e interativa | Interface construída em React Native, com telas e componentes interativos e execução web. A avaliação de usabilidade depende de validação com usuários. |
+| **RNF03** | Acesso por senha ou autenticação segura | Não implementado nesta versão. Existem modelos de usuário, mas a API ainda não possui autenticação. |
+| **RNF04** | Proteção e backup de dados em nuvem | MongoDB Atlas ainda não está conectado à aplicação conforme o código e os materiais recebidos. Não é possível afirmar que proteção e backup em nuvem estejam operacionais. |
+
