@@ -7,7 +7,7 @@
 
 **Versão:** 1.1  
 **Data:** 08/12/2026  
-**Repositório:** URL do GitHub não informada no pacote recebido. O endereço de acesso à aplicação publicado é https://fintrack-kiyt.onrender.com.
+**Repositório:** https://github.com/joaopedropenna/FinTrack.git
 
 **Seções selecionadas:** opção C — Arquitetura básica; opção B1 — Referência da API.
 
