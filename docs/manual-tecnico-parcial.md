@@ -7,7 +7,8 @@
 
 **Versão:** 1.1  
 **Data:** 08/12/2026  
-**Repositório:** https://github.com/joaopedropenna/FinTrack.git
+**Repositório:** https://github.com/joaopedropenna/FinTrack.git  
+**Versão publicada (PWA):** https://fintrack-kiyt.onrender.com
 
 **Seções selecionadas:** opção C — Arquitetura básica; opção B1 — Referência da API.
 
