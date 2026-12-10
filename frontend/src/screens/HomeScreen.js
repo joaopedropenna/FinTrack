@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,44 +6,111 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
-  StatusBar
+  StatusBar,
+  Image
 } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import NotificacaoItem from '../components/NotificacaoItem';
+import Sheet from '../components/Sheet';
+import PlayerVideoIA from '../components/PlayerVideoIA';
+import { DICAS, VIDEOS_HOME } from '../data/conteudo';
+import { formatarMoeda } from '../utils/formatadores';
+
+const saudacao = () => {
+  const hora = new Date().getHours();
+
+  if (hora < 12) return 'Bom dia,';
+  if (hora < 18) return 'Boa tarde,';
+  return 'Boa noite,';
+};
 
 export default function HomeScreen({ onNavigate }) {
-  const { saldo, rendimentoSemanal, streakDias, metas } = useFinance();
+  const {
+    saldo,
+    rendimentoSemanal,
+    streakDias,
+    presencaHoje,
+    metas,
+    ocultarSaldo,
+    alternarOcultarSaldo,
+    notificacoes,
+    notificacoesNaoLidas,
+    marcarNotificacaoLida,
+    marcarTodasNotificacoesLidas
+  } = useFinance();
+
+  const [painelAberto, setPainelAberto] = useState(false);
+  const [indiceDica, setIndiceDica] = useState(0);
+  const [videoAberto, setVideoAberto] = useState(null);
+
+  const recentes = notificacoes.slice(0, 4);
+
+  const abrirNotificacao = (item) => {
+    marcarNotificacaoLida(item.id);
+    setPainelAberto(false);
+
+    if (item.destino) {
+      onNavigate(item.destino);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#004590" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        
-        {/* HEADER AZUL CURVADO DO FIGMA */}
+
+        {/* HEADER AZUL CURVADO */}
         <View style={styles.header}>
-          {/* Círculos decorativos do Figma */}
           <View style={styles.overlayCircleTopRight} />
           <View style={styles.overlayCircleBottomLeft} />
 
-          {/* Top Bar (Avatar, Saudação, Streak, Notificações) */}
+          {/* Top Bar (Avatar, Saudação, Ofensiva, Notificações) */}
           <View style={styles.topBar}>
-            <View style={styles.userInfo}>
+            <TouchableOpacity
+              style={styles.userInfo}
+              onPress={() => onNavigate('Perfil')}
+              activeOpacity={0.8}
+            >
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>L</Text>
               </View>
               <View style={styles.welcomeContainer}>
-                <Text style={styles.welcomeSmall}>Olá,</Text>
+                <Text style={styles.welcomeSmall}>{saudacao()}</Text>
                 <Text style={styles.welcomeName}>Léo!</Text>
               </View>
-            </View>
+            </TouchableOpacity>
 
             <View style={styles.headerActions}>
-              <View style={styles.streakBadge}>
-                <Ionicons name="flame" size={16} color="#f99032" />
+              <TouchableOpacity
+                style={styles.streakBadge}
+                onPress={() => onNavigate('Ofensiva')}
+                activeOpacity={0.8}
+                accessibilityLabel="Abrir ofensiva diária"
+              >
+                <Ionicons
+                  name="flame"
+                  size={16}
+                  color={presencaHoje ? '#f99032' : '#6b7788'}
+                />
                 <Text style={styles.streakText}>{streakDias}</Text>
-              </View>
-              <TouchableOpacity style={styles.iconButton}>
+                {!presencaHoje ? <View style={styles.streakAlert} /> : null}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => setPainelAberto(prev => !prev)}
+                activeOpacity={0.8}
+                accessibilityLabel="Abrir central de notificações"
+              >
                 <Ionicons name="notifications-outline" size={20} color="#ffffff" />
+                {notificacoesNaoLidas > 0 ? (
+                  <View style={styles.notifBadge}>
+                    <Text style={styles.notifBadgeText}>
+                      {notificacoesNaoLidas > 9 ? '9+' : notificacoesNaoLidas}
+                    </Text>
+                  </View>
+                ) : null}
               </TouchableOpacity>
             </View>
           </View>
@@ -51,13 +118,29 @@ export default function HomeScreen({ onNavigate }) {
           {/* Saldo Atual */}
           <View style={styles.balanceContainer}>
             <Text style={styles.balanceLabel}>Seu saldo atual</Text>
-            <Text style={styles.balanceValue}>
-              R$ {saldo.toFixed(2).replace('.', ',')}
-            </Text>
+            <View style={styles.balanceRow}>
+              <Text style={styles.balanceValue}>
+                {ocultarSaldo ? 'R$ ••••' : formatarMoeda(saldo)}
+              </Text>
+              <TouchableOpacity
+                style={styles.eyeButton}
+                onPress={alternarOcultarSaldo}
+                activeOpacity={0.8}
+                accessibilityLabel={ocultarSaldo ? 'Mostrar saldo' : 'Ocultar saldo'}
+              >
+                <Ionicons
+                  name={ocultarSaldo ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color="rgba(255, 255, 255, 0.85)"
+                />
+              </TouchableOpacity>
+            </View>
             <View style={styles.weeklyBadge}>
               <Feather name="trending-up" size={14} color="#ffffff" style={{ marginRight: 6 }} />
               <Text style={styles.weeklyText}>
-                + R$ {rendimentoSemanal.toFixed(2).replace('.', ',')} esta semana
+                {ocultarSaldo
+                  ? '+ R$ •••• esta semana'
+                  : `+ ${formatarMoeda(rendimentoSemanal)} esta semana`}
               </Text>
             </View>
           </View>
@@ -71,19 +154,37 @@ export default function HomeScreen({ onNavigate }) {
               <Text style={styles.sectionTitle}>Metas de Poupança</Text>
               <TouchableOpacity
                 style={styles.newGoalButton}
-                onPress={() => onNavigate('Metas')}
+                onPress={() => onNavigate('Metas', { abrirNovaMeta: true })}
               >
                 <Ionicons name="add" size={16} color="#002a67" />
                 <Text style={styles.newGoalText}>Nova meta</Text>
               </TouchableOpacity>
             </View>
 
+            {metas.length === 0 ? (
+              <TouchableOpacity
+                style={styles.emptyCard}
+                onPress={() => onNavigate('Metas', { abrirNovaMeta: true })}
+                activeOpacity={0.85}
+              >
+                <FontAwesome5 name="bullseye" size={22} color="#004590" />
+                <Text style={styles.emptyText}>
+                  Você ainda não tem metas. Toque aqui para criar a primeira!
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
             {metas.map((meta) => (
-              <View key={meta.id} style={styles.goalCard}>
+              <TouchableOpacity
+                key={meta.id}
+                style={styles.goalCard}
+                onPress={() => onNavigate('Metas')}
+                activeOpacity={0.9}
+              >
                 <View style={styles.goalRow}>
                   <View style={[styles.goalIconContainer, { backgroundColor: meta.cor }]}>
                     <FontAwesome5
-                      name={meta.icone === 'gamepad' ? 'gamepad' : 'bicycle'}
+                      name={meta.icone || 'bullseye'}
                       size={20}
                       color="#ffffff"
                     />
@@ -91,8 +192,7 @@ export default function HomeScreen({ onNavigate }) {
                   <View style={styles.goalInfo}>
                     <Text style={styles.goalTitle}>{meta.titulo}</Text>
                     <Text style={styles.goalValues}>
-                      R$ {meta.valorAtual.toFixed(2).replace('.', ',')} de R${' '}
-                      {meta.valorTotal.toFixed(2).replace('.', ',')}
+                      {formatarMoeda(meta.valorAtual)} de {formatarMoeda(meta.valorTotal)}
                     </Text>
                   </View>
                   <Text style={[styles.goalPercent, { color: meta.cor }]}>
@@ -112,11 +212,11 @@ export default function HomeScreen({ onNavigate }) {
                     ]}
                   />
                 </View>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
 
-          {/* DICAS FINANCEIRAS COM IA */}
+          {/* DICAS FINANCEIRAS */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Dicas Financeiras com IA</Text>
@@ -137,100 +237,158 @@ export default function HomeScreen({ onNavigate }) {
                 </View>
                 <Text style={styles.aiCardTag}>DICA DO DIA</Text>
               </View>
-              <Text style={styles.aiCardBody}>
-                Guarde 10% de tudo que você recebe antes de gastar. Pequenas quantias viram grandes conquistas com o tempo!
-              </Text>
+              <Text style={styles.aiCardBody}>{DICAS[indiceDica]}</Text>
+              <TouchableOpacity
+                style={styles.nextTipButton}
+                onPress={() => setIndiceDica(prev => (prev + 1) % DICAS.length)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="refresh" size={14} color="#004590" />
+                <Text style={styles.nextTipText}>Próxima dica</Text>
+              </TouchableOpacity>
             </View>
           </View>
 
-          {/* APRENDER FINANÇAS */}
+          {/* APRENDER FINANÇAS (Vídeos próprios criados por IA) */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Aprender Finanças</Text>
-              <TouchableOpacity onPress={() => onNavigate('Aprender')}>
-                <Text style={styles.seeAllText}>Ver tudo</Text>
+              <TouchableOpacity onPress={() => setVideoAberto(VIDEOS_HOME[0])}>
+                <Text style={styles.seeAllText}>Assistir IA</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.videoGrid}>
-              <TouchableOpacity
-                style={styles.videoCard}
-                onPress={() => onNavigate('Aprender')}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.videoThumbnail, { backgroundColor: '#2b88c0' }]}>
-                  <Text style={{ fontSize: 32 }}>🐷</Text>
-                  <View style={styles.timeTag}>
-                    <Ionicons name="play" size={10} color="#ffffff" style={{ marginRight: 3 }} />
-                    <Text style={styles.timeText}>4:12</Text>
+              {VIDEOS_HOME.map((video) => (
+                <TouchableOpacity
+                  key={video.id}
+                  style={styles.videoCard}
+                  onPress={() => setVideoAberto(video)}
+                  activeOpacity={0.85}
+                >
+                  <View style={[styles.videoThumbnail, { backgroundColor: video.cor }]}>
+                    {video.poster ? (
+                      <Image
+                        source={{ uri: video.poster }}
+                        style={styles.posterImg}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Text style={{ fontSize: 32 }}>{video.emoji}</Text>
+                    )}
+                    <View style={styles.playOverlay}>
+                      <Ionicons name="play" size={18} color="#ffffff" />
+                    </View>
+                    <View style={styles.iaMiniTag}>
+                      <Ionicons name="sparkles" size={9} color="#ffd166" />
+                      <Text style={styles.iaMiniTexto}>IA</Text>
+                    </View>
+                    <View style={styles.timeTag}>
+                      <Ionicons name="play" size={10} color="#ffffff" style={{ marginRight: 3 }} />
+                      <Text style={styles.timeText}>{video.duracao}</Text>
+                    </View>
                   </View>
-                </View>
-                <View style={styles.videoDetails}>
-                  <Text style={styles.videoCategory}>Poupança</Text>
-                  <Text style={styles.videoTitle}>Como economizar sua mesada</Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.videoCard}
-                onPress={() => onNavigate('Aprender')}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.videoThumbnail, { backgroundColor: '#004590' }]}>
-                  <Text style={{ fontSize: 32 }}>👛</Text>
-                  <View style={styles.timeTag}>
-                    <Ionicons name="play" size={10} color="#ffffff" style={{ marginRight: 3 }} />
-                    <Text style={styles.timeText}>6:30</Text>
+                  <View style={styles.videoDetails}>
+                    <Text style={styles.videoCategory}>{video.categoria}</Text>
+                    <Text style={styles.videoTitle} numberOfLines={2}>{video.titulo}</Text>
                   </View>
-                </View>
-                <View style={styles.videoDetails}>
-                  <Text style={styles.videoCategory}>Orçamento</Text>
-                  <Text style={styles.videoTitle}>Fazendo um orçamento fácil</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.videoGrid, { marginTop: 12 }]}>
-              <TouchableOpacity
-                style={styles.videoCard}
-                onPress={() => onNavigate('Aprender')}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.videoThumbnail, { backgroundColor: '#004590' }]}>
-                  <Text style={{ fontSize: 32 }}>🌱</Text>
-                  <View style={styles.timeTag}>
-                    <Ionicons name="play" size={10} color="#ffffff" style={{ marginRight: 3 }} />
-                    <Text style={styles.timeText}>5:45</Text>
-                  </View>
-                </View>
-                <View style={styles.videoDetails}>
-                  <Text style={styles.videoCategory}>Investimentos</Text>
-                  <Text style={styles.videoTitle}>O que é investir?</Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.videoCard}
-                onPress={() => onNavigate('Aprender')}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.videoThumbnail, { backgroundColor: '#2b88c0' }]}>
-                  <Text style={{ fontSize: 32 }}>🛍️</Text>
-                  <View style={styles.timeTag}>
-                    <Ionicons name="play" size={10} color="#ffffff" style={{ marginRight: 3 }} />
-                    <Text style={styles.timeText}>3:58</Text>
-                  </View>
-                </View>
-                <View style={styles.videoDetails}>
-                  <Text style={styles.videoCategory}>Consumo</Text>
-                  <Text style={styles.videoTitle}>Comprar com inteligência</Text>
-                </View>
-              </TouchableOpacity>
+                </TouchableOpacity>
+              ))}
             </View>
           </View>
 
         </View>
       </ScrollView>
+
+      {/* PLAYER PRÓPRIO DE VÍDEOS EDUCATIVOS CRIADOS POR IA */}
+      <Sheet
+        visivel={!!videoAberto}
+        onClose={() => setVideoAberto(null)}
+        titulo={videoAberto ? videoAberto.titulo : ''}
+      >
+        {videoAberto ? (
+          <>
+            <Text style={styles.videoModalDesc}>{videoAberto.descricao}</Text>
+            <PlayerVideoIA video={videoAberto} />
+
+            <Text style={styles.outrosVideosTitulo}>Mais vídeos educativos com IA</Text>
+            {VIDEOS_HOME.filter((v) => v.id !== videoAberto.id).map((outro) => (
+              <TouchableOpacity
+                key={outro.id}
+                style={styles.outroVideoItem}
+                onPress={() => setVideoAberto(outro)}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.outroVideoThumb, { backgroundColor: outro.cor, overflow: 'hidden' }]}>
+                  {outro.poster ? (
+                    <Image
+                      source={{ uri: outro.poster }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Text style={{ fontSize: 18 }}>{outro.emoji}</Text>
+                  )}
+                </View>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.outroVideoCat}>{outro.categoria}</Text>
+                  <Text style={styles.outroVideoNome} numberOfLines={1}>{outro.titulo}</Text>
+                </View>
+                <View style={styles.outroVideoTempo}>
+                  <Ionicons name="play" size={11} color="#004590" />
+                  <Text style={styles.outroVideoTempoTexto}>{outro.duracao}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </>
+        ) : null}
+      </Sheet>
+
+      {/* CENTRAL DE NOTIFICAÇÕES (mais recentes) */}
+      {painelAberto ? (
+        <View style={styles.overlay}>
+          <TouchableOpacity
+            style={styles.overlayBackdrop}
+            activeOpacity={1}
+            onPress={() => setPainelAberto(false)}
+          />
+          <View style={styles.painel}>
+            <View style={styles.painelHeader}>
+              <Text style={styles.painelTitulo}>Notificações</Text>
+              {notificacoesNaoLidas > 0 ? (
+                <TouchableOpacity onPress={marcarTodasNotificacoesLidas}>
+                  <Text style={styles.painelAcao}>Marcar como lidas</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {recentes.length === 0 ? (
+              <Text style={styles.painelVazio}>Você não tem notificações.</Text>
+            ) : (
+              recentes.map(item => (
+                <NotificacaoItem
+                  key={item.id}
+                  item={item}
+                  compacto
+                  onPress={abrirNotificacao}
+                />
+              ))
+            )}
+
+            <TouchableOpacity
+              style={styles.painelVerTodas}
+              onPress={() => {
+                setPainelAberto(false);
+                onNavigate('Notificacoes');
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.painelVerTodasTexto}>Ver todas as notificações</Text>
+              <Ionicons name="chevron-forward" size={16} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -324,6 +482,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginLeft: 4
   },
+  streakAlert: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#f99032',
+    borderWidth: 2,
+    borderColor: '#004590'
+  },
   iconButton: {
     width: 40,
     height: 40,
@@ -331,6 +500,25 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center'
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#f99032',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#004590'
+  },
+  notifBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: 'bold'
   },
   balanceContainer: {
     alignItems: 'center',
@@ -340,12 +528,25 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.8)',
     fontSize: 14
   },
+  balanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center'
+  },
   balanceValue: {
     color: '#ffffff',
     fontSize: 44,
     fontWeight: 'bold',
     marginVertical: 4,
     letterSpacing: -1
+  },
+  eyeButton: {
+    marginLeft: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center'
   },
   weeklyBadge: {
     flexDirection: 'row',
@@ -375,9 +576,11 @@ const styles = StyleSheet.create({
     marginBottom: 12
   },
   sectionTitle: {
+    flex: 1,
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#0c121a'
+    color: '#0c121a',
+    marginRight: 8
   },
   newGoalButton: {
     flexDirection: 'row',
@@ -411,6 +614,22 @@ const styles = StyleSheet.create({
     color: '#004590',
     fontSize: 14,
     fontWeight: 'bold'
+  },
+  emptyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ceedff',
+    borderWidth: 1,
+    borderColor: '#b4d6ef',
+    borderRadius: 24,
+    padding: 18
+  },
+  emptyText: {
+    flex: 1,
+    marginLeft: 14,
+    fontSize: 14,
+    color: '#3e4858',
+    lineHeight: 20
   },
   goalCard: {
     backgroundColor: '#ceedff',
@@ -501,8 +720,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20
   },
+  nextTipButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: '#9ed5fd',
+    paddingHorizontal: 12,
+    height: 30,
+    borderRadius: 15,
+    marginTop: 14
+  },
+  nextTipText: {
+    color: '#004590',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginLeft: 6
+  },
   videoGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between'
   },
   videoCard: {
@@ -511,13 +747,52 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#b4d6ef',
     borderRadius: 24,
-    overflow: 'hidden'
+    overflow: 'hidden',
+    marginBottom: 12
   },
   videoThumbnail: {
     height: 100,
     justifyContent: 'center',
     alignItems: 'center',
-    position: 'relative'
+    position: 'relative',
+    overflow: 'hidden'
+  },
+  posterImg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%'
+  },
+  playOverlay: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0, 42, 103, 0.72)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingLeft: 2
+  },
+  iaMiniTag: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(12, 18, 26, 0.55)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    height: 18,
+    borderRadius: 9
+  },
+  iaMiniTexto: {
+    color: '#ffffff',
+    fontSize: 9,
+    fontWeight: 'bold',
+    marginLeft: 3
   },
   timeTag: {
     position: 'absolute',
@@ -550,5 +825,130 @@ const styles = StyleSheet.create({
     color: '#0c121a',
     marginTop: 4,
     lineHeight: 18
+  },
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 40
+  },
+  overlayBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(12, 18, 26, 0.45)'
+  },
+  painel: {
+    position: 'absolute',
+    top: 64,
+    left: 14,
+    right: 14,
+    backgroundColor: '#ffffff',
+    borderRadius: 24,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 10
+  },
+  painelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    paddingHorizontal: 4
+  },
+  painelTitulo: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#0c121a'
+  },
+  painelAcao: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#004590'
+  },
+  painelVazio: {
+    fontSize: 14,
+    color: '#3e4858',
+    textAlign: 'center',
+    paddingVertical: 18
+  },
+  painelVerTodas: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#004590',
+    height: 44,
+    borderRadius: 22,
+    marginTop: 4
+  },
+  painelVerTodasTexto: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginRight: 4
+  },
+  videoModalDesc: {
+    fontSize: 13,
+    color: '#3e4858',
+    lineHeight: 19,
+    marginBottom: 12
+  },
+  outrosVideosTitulo: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#0c121a',
+    marginTop: 14,
+    marginBottom: 8
+  },
+  outroVideoItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f2faff',
+    borderWidth: 1,
+    borderColor: '#d4eafc',
+    borderRadius: 16,
+    padding: 10,
+    marginBottom: 8
+  },
+  outroVideoThumb: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10
+  },
+  outroVideoCat: {
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: '#004590',
+    textTransform: 'uppercase'
+  },
+  outroVideoNome: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#0c121a',
+    marginTop: 1
+  },
+  outroVideoTempo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ceedff',
+    paddingHorizontal: 8,
+    height: 24,
+    borderRadius: 12
+  },
+  outroVideoTempoTexto: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: '#004590',
+    marginLeft: 4
   }
 });

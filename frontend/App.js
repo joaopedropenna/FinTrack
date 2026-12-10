@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -17,14 +17,41 @@ import ConfirmacaoScreen from './src/screens/ConfirmacaoScreen';
 import AprenderScreen from './src/screens/AprenderScreen';
 import PerfilScreen from './src/screens/PerfilScreen';
 import PainelPaisScreen from './src/screens/PainelPaisScreen';
+import NotificacoesScreen from './src/screens/NotificacoesScreen';
+import OfensivaScreen from './src/screens/OfensivaScreen';
+import SegurancaScreen from './src/screens/SegurancaScreen';
+import AjudaScreen from './src/screens/AjudaScreen';
+import SobreScreen from './src/screens/SobreScreen';
 import BottomNavBar from './src/components/BottomNavBar';
+import Toast from './src/components/Toast';
+
+const ABAS = ['Home', 'Metas', 'Aprender', 'Perfil'];
 
 export default function App() {
   // Controle de Papel (Role-Based):
   // 'child' = Aplicativo do Filho/Dependente (Léo)
   // 'parent' = Aplicativo do Responsável/Pais (Painel de Aprovações - RF08)
   const [activeRole, setActiveRole] = useState('child');
-  const [currentScreen, setCurrentScreen] = useState('Home');
+
+  // Pilha de navegação: abas reiniciam a pilha; demais telas são empilhadas
+  // e podem voltar para a tela de origem.
+  const [pilha, setPilha] = useState([{ nome: 'Home', params: null }]);
+  const telaAtual = pilha[pilha.length - 1];
+  const currentScreen = telaAtual.nome;
+  const abaAtiva = pilha[0].nome;
+
+  const navegar = useCallback((nome, params = null) => {
+    setPilha(prev =>
+      ABAS.includes(nome)
+        ? [{ nome, params }]
+        : [...prev, { nome, params }]
+    );
+  }, []);
+
+  const voltar = useCallback(() => {
+    setPilha(prev => (prev.length > 1 ? prev.slice(0, -1) : prev));
+  }, []);
+
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
 
   const isWeb = Platform.OS === 'web';
@@ -50,22 +77,32 @@ export default function App() {
   const renderChildScreen = () => {
     switch (currentScreen) {
       case 'NovaDespesa':
-        return <NovaDespesaScreen onNavigate={setCurrentScreen} />;
+        return <NovaDespesaScreen onNavigate={navegar} />;
       case 'Confirmacao':
-        return <ConfirmacaoScreen onNavigate={setCurrentScreen} />;
+        return <ConfirmacaoScreen onNavigate={navegar} />;
       case 'Metas':
-        return <MetasScreen onNavigate={setCurrentScreen} />;
+        return <MetasScreen onNavigate={navegar} params={telaAtual.params} />;
       case 'Aprender':
-        return <AprenderScreen onNavigate={setCurrentScreen} />;
+        return <AprenderScreen onNavigate={navegar} params={telaAtual.params} />;
       case 'Perfil':
-        return <PerfilScreen onNavigate={setCurrentScreen} />;
+        return <PerfilScreen onNavigate={navegar} />;
+      case 'Notificacoes':
+        return <NotificacoesScreen onNavigate={navegar} onBack={voltar} />;
+      case 'Ofensiva':
+        return <OfensivaScreen onBack={voltar} />;
+      case 'Seguranca':
+        return <SegurancaScreen onBack={voltar} />;
+      case 'Ajuda':
+        return <AjudaScreen onBack={voltar} />;
+      case 'Sobre':
+        return <SobreScreen onBack={voltar} />;
       case 'Home':
       default:
-        return <HomeScreen onNavigate={setCurrentScreen} />;
+        return <HomeScreen onNavigate={navegar} />;
     }
   };
 
-  const showBottomNav = activeRole === 'child' && ['Home', 'Metas', 'Aprender', 'Perfil'].includes(currentScreen);
+  const showBottomNav = activeRole === 'child' && !['NovaDespesa', 'Confirmacao'].includes(currentScreen);
 
   return (
     <FinanceProvider>
@@ -100,7 +137,7 @@ export default function App() {
             ]}
             onPress={() => {
               setActiveRole('child');
-              setCurrentScreen('Home');
+              navegar('Home');
             }}
             activeOpacity={0.8}
           >
@@ -154,14 +191,15 @@ export default function App() {
               {renderChildScreen()}
               {showBottomNav && (
                 <BottomNavBar
-                  activeTab={currentScreen}
-                  onSelectTab={setCurrentScreen}
+                  activeTab={abaAtiva}
+                  onSelectTab={navegar}
                 />
               )}
             </>
           ) : (
             <PainelPaisScreen onBackToChild={() => setActiveRole('child')} />
           )}
+          <Toast />
         </View>
 
       </SafeAreaView>

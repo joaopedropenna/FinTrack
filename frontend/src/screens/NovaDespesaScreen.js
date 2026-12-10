@@ -13,7 +13,7 @@ import { useFinance } from '../context/FinanceContext';
 import { Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
 
 export default function NovaDespesaScreen({ onNavigate }) {
-  const { limiteDiario, solicitarDespesa } = useFinance();
+  const { limiteDiario, solicitarDespesa, mostrarToast } = useFinance();
 
   const [valorDigitado, setValorDigitado] = useState('0');
   const [descricao, setDescricao] = useState('');
@@ -60,7 +60,7 @@ export default function NovaDespesaScreen({ onNavigate }) {
   const handleConfirmar = async () => {
     const valorFloat = parseFloat(valorDigitado.replace(',', '.'));
     if (!valorFloat || valorFloat <= 0) {
-      alert('Por favor, informe um valor maior que zero.');
+      mostrarToast('Informe um valor maior que zero.', 'erro');
       return;
     }
 
@@ -73,7 +73,7 @@ export default function NovaDespesaScreen({ onNavigate }) {
 
       onNavigate('Confirmacao');
     } catch (error) {
-      alert(error.message || 'Não foi possível enviar a despesa.');
+      mostrarToast(error.message || 'Não foi possível enviar a despesa.', 'erro');
     }
   };
 

@@ -9,10 +9,27 @@ import {
   ScrollView
 } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
-import { Ionicons, Feather, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons, Feather } from '@expo/vector-icons';
+import { obterNivel } from '../data/conteudo';
+import { formatarDataHora, formatarMoeda } from '../utils/formatadores';
 
 export default function PerfilScreen({ onNavigate }) {
-  const { streakDias, pontos } = useFinance();
+  const {
+    streakDias,
+    pontos,
+    notificacoesNaoLidas,
+    historicoDespesas,
+    limiteDiario
+  } = useFinance();
+
+  const nivel = obterNivel(pontos);
+  const ultimasDespesas = historicoDespesas.slice(0, 3);
+
+  const corStatus = (status) => {
+    if (status === 'Aprovada') return '#2e9e6b';
+    if (status === 'Negada') return '#c0392b';
+    return '#f99032';
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -26,56 +43,141 @@ export default function PerfilScreen({ onNavigate }) {
           </View>
           <Text style={styles.userName}>Léo Silva</Text>
           <View style={styles.userRoleBadge}>
-            <Text style={styles.userRoleText}>👦 Dependente (Conta Jovem)</Text>
+            <Ionicons name="person-outline" size={13} color="#004590" />
+            <Text style={styles.userRoleText}>Dependente · Conta Jovem</Text>
           </View>
+          <Text style={styles.limitInfo}>
+            Limite diário configurado: {formatarMoeda(limiteDiario)}
+          </Text>
         </View>
 
-        {/* ESTATÍSTICAS */}
+        {/* ESTATÍSTICAS INTERATIVAS */}
         <View style={styles.statsRow}>
-          <View style={styles.statCard}>
+          <TouchableOpacity
+            style={styles.statCard}
+            onPress={() => onNavigate('Ofensiva')}
+            activeOpacity={0.8}
+          >
             <Ionicons name="flame" size={24} color="#f99032" />
             <Text style={styles.statValue}>{streakDias} dias</Text>
             <Text style={styles.statLabel}>Ofensiva</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={{ fontSize: 22 }}>🌟</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.statCard}
+            onPress={() => onNavigate('Aprender')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="star" size={24} color="#f59f00" />
             <Text style={styles.statValue}>{pontos}</Text>
             <Text style={styles.statLabel}>Pontos</Text>
-          </View>
-          <View style={styles.statCard}>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.statCard}
+            onPress={() => onNavigate('Aprender')}
+            activeOpacity={0.8}
+          >
             <Feather name="award" size={24} color="#004590" />
-            <Text style={styles.statValue}>Nível 2</Text>
-            <Text style={styles.statLabel}>Poupador</Text>
+            <Text style={styles.statValue}>Nível {nivel.numero}</Text>
+            <Text style={styles.statLabel} numberOfLines={1}>{nivel.nome}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* HISTÓRICO RECENTE DE PEDIDOS */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Meus pedidos recentes</Text>
+            <TouchableOpacity onPress={() => onNavigate('NovaDespesa')}>
+              <Text style={styles.linkText}>+ Novo pedido</Text>
+            </TouchableOpacity>
           </View>
+
+          {ultimasDespesas.length === 0 ? (
+            <View style={styles.emptyHistory}>
+              <Text style={styles.emptyHistoryText}>Nenhuma despesa registrada ainda.</Text>
+            </View>
+          ) : (
+            ultimasDespesas.map(item => (
+              <View key={item.id} style={styles.historyItem}>
+                <View style={styles.historyIcon}>
+                  <Text style={{ fontSize: 18 }}>{item.icone || '🏷️'}</Text>
+                </View>
+                <View style={styles.historyInfo}>
+                  <Text style={styles.historyTitle} numberOfLines={1}>{item.descricao}</Text>
+                  <Text style={styles.historyDate}>
+                    {item.data ? formatarDataHora(new Date(item.data).getTime()) : item.categoria}
+                  </Text>
+                </View>
+                <View style={styles.historyRight}>
+                  <Text style={styles.historyValue}>{formatarMoeda(item.valor)}</Text>
+                  <Text style={[styles.historyStatus, { color: corStatus(item.status) }]}>
+                    {item.status}
+                  </Text>
+                </View>
+              </View>
+            ))
+          )}
         </View>
 
         {/* CONFIGURAÇÕES GERAIS */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Configurações</Text>
 
-          <View style={styles.menuItem}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => onNavigate('Notificacoes')}
+            activeOpacity={0.8}
+          >
             <Ionicons name="notifications-outline" size={22} color="#004590" style={styles.menuIcon} />
             <Text style={styles.menuText}>Notificações</Text>
+            {notificacoesNaoLidas > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{notificacoesNaoLidas}</Text>
+              </View>
+            ) : null}
             <Ionicons name="chevron-forward" size={18} color="#b4d6ef" />
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.menuItem}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => onNavigate('Ofensiva')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="flame-outline" size={22} color="#004590" style={styles.menuIcon} />
+            <Text style={styles.menuText}>Frequência e Ofensiva</Text>
+            <Ionicons name="chevron-forward" size={18} color="#b4d6ef" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => onNavigate('Seguranca')}
+            activeOpacity={0.8}
+          >
             <Ionicons name="lock-closed-outline" size={22} color="#004590" style={styles.menuIcon} />
             <Text style={styles.menuText}>Segurança e Senha</Text>
             <Ionicons name="chevron-forward" size={18} color="#b4d6ef" />
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.menuItem}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => onNavigate('Ajuda')}
+            activeOpacity={0.8}
+          >
             <Ionicons name="help-circle-outline" size={22} color="#004590" style={styles.menuIcon} />
             <Text style={styles.menuText}>Ajuda e Suporte</Text>
             <Ionicons name="chevron-forward" size={18} color="#b4d6ef" />
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.menuItem}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => onNavigate('Sobre')}
+            activeOpacity={0.8}
+          >
             <Ionicons name="information-circle-outline" size={22} color="#004590" style={styles.menuIcon} />
             <Text style={styles.menuText}>Sobre o FinTrack</Text>
             <Ionicons name="chevron-forward" size={18} color="#b4d6ef" />
-          </View>
+          </TouchableOpacity>
         </View>
 
       </ScrollView>
@@ -91,11 +193,11 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
     paddingTop: 24,
-    paddingBottom: 90
+    paddingBottom: 110
   },
   profileHeader: {
     alignItems: 'center',
-    marginBottom: 24
+    marginBottom: 22
   },
   avatarLarge: {
     width: 80,
@@ -117,21 +219,29 @@ const styles = StyleSheet.create({
     color: '#0c121a'
   },
   userRoleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#ceedff',
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 16,
     marginTop: 6
   },
   userRoleText: {
     fontSize: 12,
     fontWeight: 'bold',
-    color: '#004590'
+    color: '#004590',
+    marginLeft: 5
+  },
+  limitInfo: {
+    fontSize: 12,
+    color: '#6b7788',
+    marginTop: 8
   },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 28
+    marginBottom: 24
   },
   statCard: {
     width: '31%',
@@ -140,6 +250,7 @@ const styles = StyleSheet.create({
     borderColor: '#b4d6ef',
     borderRadius: 20,
     paddingVertical: 14,
+    paddingHorizontal: 6,
     alignItems: 'center'
   },
   statValue: {
@@ -154,13 +265,83 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   section: {
-    marginBottom: 24
+    marginBottom: 22
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
     color: '#0c121a',
-    marginBottom: 12
+    marginBottom: 8
+  },
+  linkText: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#004590',
+    marginBottom: 8
+  },
+  emptyHistory: {
+    backgroundColor: '#f8fcff',
+    borderWidth: 1,
+    borderColor: '#e8f4fd',
+    borderRadius: 18,
+    padding: 16,
+    alignItems: 'center'
+  },
+  emptyHistoryText: {
+    fontSize: 13,
+    color: '#6b7788'
+  },
+  historyItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fcff',
+    borderWidth: 1,
+    borderColor: '#e8f4fd',
+    borderRadius: 18,
+    padding: 12,
+    marginBottom: 8
+  },
+  historyIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#ceedff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12
+  },
+  historyInfo: {
+    flex: 1,
+    marginRight: 8
+  },
+  historyTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#0c121a'
+  },
+  historyDate: {
+    fontSize: 11,
+    color: '#6b7788',
+    marginTop: 2
+  },
+  historyRight: {
+    alignItems: 'flex-end'
+  },
+  historyValue: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#0c121a'
+  },
+  historyStatus: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    marginTop: 2
   },
   menuItem: {
     flexDirection: 'row',
@@ -181,5 +362,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
     color: '#0c121a'
+  },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#f99032',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    marginRight: 8
+  },
+  badgeText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: 'bold'
   }
 });

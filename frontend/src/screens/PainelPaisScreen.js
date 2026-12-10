@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,19 @@ import {
   TouchableOpacity,
   SafeAreaView,
   StatusBar,
-  ScrollView
+  ScrollView,
+  TextInput
 } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
 import { Ionicons } from '@expo/vector-icons';
+import Sheet from '../components/Sheet';
+import {
+  converterValorDigitado,
+  formatarMoeda,
+  limparValorDigitado
+} from '../utils/formatadores';
+
+const SUGESTOES_LIMITE = [20, 30, 50, 100];
 
 export default function PainelPaisScreen({ onBackToChild }) {
   const {
@@ -17,19 +26,37 @@ export default function PainelPaisScreen({ onBackToChild }) {
     setLimiteDiario,
     aprovacoesPendentes,
     aprovarDespesa,
-    negarDespesa
+    negarDespesa,
+    adicionarNotificacao,
+    mostrarToast
   } = useFinance();
+
+  const [sheetAberto, setSheetAberto] = useState(false);
+  const [novoLimite, setNovoLimite] = useState('');
 
   const totalPendente = aprovacoesPendentes.reduce((acc, curr) => acc + curr.valor, 0);
 
   const handleAjustarLimites = () => {
-    const novo = prompt('Defina o novo limite diário de gastos do dependente (R$):', String(limiteDiario));
-    if (novo) {
-      const val = parseFloat(novo.replace(',', '.'));
-      if (!isNaN(val) && val >= 0) {
-        setLimiteDiario(val);
-      }
+    setNovoLimite(limiteDiario.toFixed(2).replace('.', ','));
+    setSheetAberto(true);
+  };
+
+  const salvarLimite = () => {
+    const val = converterValorDigitado(novoLimite);
+
+    if (!Number.isFinite(val) || val < 0) {
+      mostrarToast('Informe um valor válido para o limite diário.', 'erro');
+      return;
     }
+
+    setLimiteDiario(val);
+    setSheetAberto(false);
+    adicionarNotificacao({
+      tipo: 'sistema',
+      titulo: 'Limite diário atualizado',
+      mensagem: `Seus responsáveis ajustaram seu limite diário para ${formatarMoeda(val)}.`
+    });
+    mostrarToast(`Limite diário atualizado para ${formatarMoeda(val)}.`);
   };
 
   return (
@@ -113,6 +140,40 @@ export default function PainelPaisScreen({ onBackToChild }) {
         </TouchableOpacity>
 
       </ScrollView>
+
+      <Sheet
+        visivel={sheetAberto}
+        onClose={() => setSheetAberto(false)}
+        titulo="Ajustar limite diário"
+        semBarra
+      >
+        <Text style={styles.sheetInfo}>
+          Defina o valor máximo diário sugerido para os gastos do dependente (R$).
+        </Text>
+        <TextInput
+          style={styles.sheetInput}
+          value={novoLimite}
+          onChangeText={(t) => setNovoLimite(limparValorDigitado(t))}
+          placeholder="0,00"
+          placeholderTextColor="#8a97a8"
+          keyboardType="decimal-pad"
+        />
+        <View style={styles.chipsLinha}>
+          {SUGESTOES_LIMITE.map(v => (
+            <TouchableOpacity
+              key={v}
+              style={styles.chip}
+              onPress={() => setNovoLimite(v.toFixed(2).replace('.', ','))}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.chipTexto}>R$ {v}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <TouchableOpacity style={styles.adjustButton} onPress={salvarLimite} activeOpacity={0.85}>
+          <Text style={styles.adjustButtonText}>Salvar limite</Text>
+        </TouchableOpacity>
+      </Sheet>
     </SafeAreaView>
   );
 }
@@ -245,6 +306,42 @@ const styles = StyleSheet.create({
   adjustButtonText: {
     color: '#ffffff',
     fontSize: 16,
+    fontWeight: 'bold'
+  },
+  sheetInfo: {
+    fontSize: 13,
+    color: '#3e4858',
+    lineHeight: 19,
+    marginBottom: 12
+  },
+  sheetInput: {
+    height: 48,
+    borderWidth: 1,
+    borderColor: '#b4d6ef',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    color: '#0c121a',
+    backgroundColor: '#f8fcff'
+  },
+  chipsLinha: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 10,
+    marginBottom: 8
+  },
+  chip: {
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ceedff',
+    justifyContent: 'center',
+    marginRight: 8,
+    marginBottom: 6
+  },
+  chipTexto: {
+    color: '#004590',
+    fontSize: 13,
     fontWeight: 'bold'
   }
 });
