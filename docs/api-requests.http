@@ -1,5 +1,7 @@
 @baseUrl = http://localhost:3000
-# Copie IDs de duas despesas retornadas por GET /api/aprovacoes/pendentes.
+@usuarioDependenteId = 6740ea108c00000000000010
+@usuarioResponsavelId = 6740ea008c00000000000001
+@contaDependenteId = 6740ea208c00000000000020
 @despesaAprovarId = COLE_AQUI_ID_PENDENTE
 @despesaNegarId = COLE_AQUI_OUTRO_ID_PENDENTE
 
@@ -11,17 +13,7 @@ Accept: application/json
 GET {{baseUrl}}/api/transacoes
 Accept: application/json
 
-### Criar transação válida — 201; cria despesa pendente
-POST {{baseUrl}}/api/transacoes
-Content-Type: application/json
-
-{
-  "descricao": "Material escolar",
-  "valor": 89.90,
-  "categoria": "Educação"
-}
-
-### Transação com valor negativo — 400
+### Transação com valor negativo — 400 (middleware validarTransacao)
 POST {{baseUrl}}/api/transacoes
 Content-Type: application/json
 
@@ -31,7 +23,7 @@ Content-Type: application/json
   "categoria": "Outros"
 }
 
-### Transação com descrição vazia — 400
+### Transação com descrição vazia — 400 (middleware validarTransacao)
 POST {{baseUrl}}/api/transacoes
 Content-Type: application/json
 
@@ -41,38 +33,76 @@ Content-Type: application/json
   "categoria": "Outros"
 }
 
+### Criar transação válida — 201 com MongoDB ativo (503 sem MongoDB)
+POST {{baseUrl}}/api/transacoes
+Content-Type: application/json
+
+{
+  "usuarioId": "{{usuarioDependenteId}}",
+  "contaId": "{{contaDependenteId}}",
+  "tipo": "despesa",
+  "descricao": "Material escolar",
+  "valor": 45.90,
+  "categoria": "Educação"
+}
+
 ### Listar metas — 200
 GET {{baseUrl}}/api/metas
 Accept: application/json
 
-### Criar meta — 201 quando salva com sucesso
+### Criar meta — 201
 POST {{baseUrl}}/api/metas
 Content-Type: application/json
 
 {
+  "usuarioId": "{{usuarioDependenteId}}",
   "titulo": "Notebook",
-  "valorTotal": 2500,
-  "valorAtual": 300,
-  "icone": "💻",
-  "cor": "#004590"
+  "valorAlvo": 2500,
+  "valorAtual": 300
 }
 
-### Despesas pendentes de aprovação — 200
+### Criar meta sem usuarioId — 400
+POST {{baseUrl}}/api/metas
+Content-Type: application/json
+
+{
+  "titulo": "Meta sem usuário",
+  "valorAlvo": 100
+}
+
+### Configurar limite diário do dependente — 200 com MongoDB ativo
+PATCH {{baseUrl}}/api/aprovacoes/limite/{{usuarioDependenteId}}
+Content-Type: application/json
+
+{
+  "responsavelId": "{{usuarioResponsavelId}}",
+  "limiteDiario": 50
+}
+
+### Despesas pendentes de aprovação — 200 com MongoDB ativo (503 sem MongoDB)
 GET {{baseUrl}}/api/aprovacoes/pendentes
 Accept: application/json
 
-### Aprovar despesa pendente — 200; informe um ID retornado acima
+### Aprovar despesa pendente — 200 com MongoDB ativo (debita Conta.saldo)
 PATCH {{baseUrl}}/api/aprovacoes/{{despesaAprovarId}}/aprovar
 Content-Type: application/json
 
-### Negar outra despesa pendente — 200; informe outro ID retornado acima
+{
+  "responsavelId": "{{usuarioResponsavelId}}"
+}
+
+### Negar outra despesa pendente — 200 com MongoDB ativo
 PATCH {{baseUrl}}/api/aprovacoes/{{despesaNegarId}}/negar
 Content-Type: application/json
 
-### ID malformado — 400
+{
+  "responsavelId": "{{usuarioResponsavelId}}"
+}
+
+### ID malformado — 400 com MongoDB ativo
 PATCH {{baseUrl}}/api/aprovacoes/id-invalido/aprovar
 Content-Type: application/json
 
-### ID válido, mas sem despesa correspondente — 404
-PATCH {{baseUrl}}/api/aprovacoes/000000000000000000000000/aprovar
-Content-Type: application/json
+{
+  "responsavelId": "{{usuarioResponsavelId}}"
+}

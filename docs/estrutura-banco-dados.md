@@ -24,7 +24,7 @@ Armazena dados cadastrais, papel no sistema (`tipo`), vínculo parental (`respon
   * `senha` (`String`, obrigatório)
   * `tipo` (`String`, ex.: `"responsavel"` | `"dependente"`, obrigatório)
   * `responsavelId` (`ObjectId` ref. `Usuario`, opcional/condicional para dependentes)
-  * `controlePais` (objeto embutido com regras/limites/aprovação parental)
+  * `controlePais` (subdocumento embutido com `exigirAprovacaoDespesa`, `limiteGastoDiario`, `limiteGastoMensal` e `permitirNovaMeta`)
   * `pontos` (`Number`, padrão `0`)
   * `ofensiva` (`Number`, padrão `0`)
   * `timestamps` (`createdAt`, `updatedAt`)
@@ -49,7 +49,8 @@ Registra movimentações financeiras (entradas, despesas, transferências) e o s
   * `valor` (`Number`, obrigatório)
   * `categoria` (`String`)
   * `descricao` (`String`)
-  * `statusAprovacao` (`String`, ex.: `"pendente"` | `"aprovada"` | `"rejeitada"`)
+  * `statusAprovacao` (`String`, enum: `"pendente"` | `"aprovada"` | `"rejeitada"`, padrão `"pendente"`)
+  * `aprovadaEm` (`Date`, padrão `null`, preenchido no momento em que o responsável aprova a transação para apuração do limite diário)
   * `timestamps` (`createdAt`, `updatedAt`)
 
 ### 4. `Meta` (`backend/src/models/Meta.js`)
@@ -66,9 +67,21 @@ Registra objetivos financeiros individuais de cada usuário.
 
 ---
 
+## Valores padrão nos modelos vs. estado demonstrativo da interface
+
+Nos modelos Mongoose do backend (`Usuario.js` e `Conta.js`), todo novo registro inicia com valores zerados:
+* `Conta.saldo`: `0`
+* `Usuario.pontos`: `0`
+* `Usuario.ofensiva`: `0`
+* `Usuario.controlePais.limiteGastoDiario`: `null` (e `limiteGastoMensal`: `0`)
+
+Os valores iniciais exibidos ao abrir o aplicativo sem login nesta entrega parcial (`saldo` de R$ 148,75, rendimento semanal de R$ 24,50, `150` pontos e `7` dias de ofensiva) pertencem exclusivamente ao estado local demonstrativo do frontend (`frontend/src/context/FinanceContext.js`), reproduzindo o cenário do protótipo do Figma para viabilizar testes imediatos de metas, despesas e resgates antes da etapa de cadastro/autenticação.
+
+---
+
 ## Comportamento sem o MongoDB Atlas conectado
 
-Quando a aplicação roda **sem conexão ativa com o MongoDB Atlas** (ex.: `MONGODB_URI` ausente ou falha na conexão em `src/config/db.js`):
+Quando a aplicação roda **sem conexão ativa com o MongoDB** (`MONGODB_URI` ausente ou serviço indisponível em `backend/src/config/db.js`):
 
-* **Rotas de transações e metas:** devolvem **dados fixos (*mock* / fallback)** em memória ou respostas estáticas em vez de persistir ou ler documentos reais do banco.
-* **Rotas de aprovação (`aprovacaoController.js`):** **falham** (erro de conexão/query ou ausência de dados persistidos/documentos pendentes no banco), pois dependem diretamente da persistência e consulta real aos registros no MongoDB.
+* **Leitura de transações e metas (`GET /api/transacoes`, `GET /api/metas`) e criação de metas (`POST /api/metas`):** operam com **listas de contingência (*fallback*) em memória** no backend em vez de consultar o banco.
+* **Operações transacionais e de aprovação (`POST /api/transacoes` e `/api/aprovacoes/*`):** retornam **`503 Service Unavailable`** (`{"erro":"Banco indisponível."}`), pois validam vínculos relacionais (`usuarioId`, `contaId`, `responsavelId`) e executam atualização atômica de `Conta.saldo` no MongoDB. Quando a API retorna erro ou não está acessível, a interface Web/PWA mantém a demonstração ativa por meio da reserva local do `FinanceContext`.

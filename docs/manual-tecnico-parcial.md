@@ -5,8 +5,8 @@
 **Docente:** Profa. Ma. Laila Alves Santos  
 **Equipe:** Gabriel de Almeida Rezende Nunes, Guilherme de Oliveira Ferreira, João Pedro Penna de Oliveira Silva, João Vitor Dias de Almeida, Thiago Alves do Nascimento e Thúlio da Silva Alves
 
-**Versão:** 1.1  
-**Data:** 08/12/2026  
+**Versão:** 1.2  
+**Data:** 10/12/2026  
 **Repositório:** https://github.com/joaopedropenna/FinTrack.git  
 **Versão publicada (PWA):** https://fintrack-kiyt.onrender.com
 
@@ -86,9 +86,9 @@ Esta seção documenta as rotas encontradas no backend do FinTrack para verifica
 
 - **Endereço-base local:** `http://localhost:3000`.
 - **Formato:** requisições e respostas em JSON, quando há corpo ou conteúdo de resposta.
-- **Autenticação:** a API ainda não possui autenticação. As rotas documentadas não exigem token ou sessão.
+- **Autenticação:** a API ainda não possui autenticação por token ou sessão. Nas rotas de controle parental (`/api/aprovacoes`), o controlador valida o vínculo entre o `responsavelId` enviado no corpo e o `dependente`, mas a ausência de autenticação impede verificar a identidade real do requisitante (limitação prevista para resolução na entrega final com login/JWT).
 - **Cabeçalho para envio de JSON:** `Content-Type: application/json`.
-- **Rotas de aprovação:** o backend atualiza o campo `status` da despesa. O PATCH não executa débito do saldo; o ajuste de saldo observado no fluxo atual é realizado pelo frontend.
+- **Rotas de aprovação e saldo:** quando conectadas ao MongoDB, as rotas `PATCH /api/aprovacoes/:id/aprovar` e `negar` operam em transação Mongoose, verificam o vínculo `responsavelId`, validam o limite diário (`controlePais.limiteGastoDiario`) e debitam atomicamente o `saldo` da `Conta` do dependente ao aprovar. Sem conexão ativa com o MongoDB, retornam `503 Service Unavailable` (e a interface Web/PWA opera sobre estado local no `FinanceContext`).
 
 ### GET `/api/health`
 
@@ -117,9 +117,13 @@ GET /api/health
 
 ### GET `/api/transacoes`
 
-Lista as transações financeiras.
+Lista as transações financeiras cadastradas, permitindo filtragem opcional por usuário.
 
-**Parâmetros:** não possui parâmetros de rota, query ou corpo.
+**Parâmetros de query (opcionais):**
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `usuarioId` | `ObjectId` em texto | Não | Filtra as transações pertencentes ao usuário informado. |
 
 **Exemplo de requisição:**
 
@@ -127,35 +131,40 @@ Lista as transações financeiras.
 GET /api/transacoes
 ```
 
-**Resposta de sucesso:** `200 OK`, com uma lista de transações. Cada item pode conter identificador, descrição, valor, categoria, tipo, status e data. Se a consulta ao banco falhar ou não retornar registros, o controlador pode responder com dados simulados em memória.
+**Resposta de sucesso:** `200 OK`, com uma lista de transações ordenadas da mais recente para a mais antiga. Se o MongoDB não estiver conectado, o controlador retorna a lista em memória `TRANSACOES_FALLBACK`.
 
 ```json
 [
   {
-    "id": "1",
-    "descricao": "Jogos",
+    "_id": "6740ea318c00000000000001",
+    "usuarioId": "6740ea108c00000000000010",
+    "contaId": "6740ea208c00000000000020",
+    "tipo": "despesa",
     "valor": 70.00,
     "categoria": "Jogos",
-    "tipo": "Despesa",
-    "status": "Pendente",
-    "data": "2026-12-08T12:00:00.000Z"
+    "descricao": "Jogo Digital",
+    "statusAprovacao": "pendente",
+    "createdAt": "2026-12-10T12:00:00.000Z"
   }
 ]
 ```
 
-**Erros possíveis:** o controlador utiliza os dados simulados em memória quando ocorre uma falha na consulta, em vez de retornar um código de erro HTTP nesse caso.
+**Erros possíveis:** `500 Internal Server Error` em caso de falha inesperada ao consultar o banco conectado (`{"erro": "Erro ao listar transações"}`).
 
 ### POST `/api/transacoes`
 
-Registra uma solicitação de despesa. A rota valida a descrição e o valor antes de criar a transação.
+Registra uma solicitação de transação vinculada a um usuário e à sua conta. Passa pelo middleware `validarTransacao` (que exige `descricao` preenchida e `valor` positivo) e pela validação relacional do controlador.
 
 **Parâmetros do corpo da requisição:**
 
 | Parâmetro | Tipo | Obrigatório | Descrição |
 |---|---|---|---|
-| `descricao` | Texto (`string`) | Sim | Descrição da despesa. Não pode estar ausente, vazia ou conter somente espaços. |
-| `valor` | Número (`number`) ou valor conversível para número | Sim | Valor da despesa. Deve ser numérico, finito e maior que zero. |
-| `categoria` | Texto (`string`) | Não | Categoria da despesa. Se omitida ou avaliada como falsa, o backend utiliza `Outros`. |
+| `usuarioId` | `ObjectId` em texto | Sim | Identificador do usuário dono da transação (deve existir na coleção `usuarios`). |
+| `contaId` | `ObjectId` em texto | Não | Identificador da conta vinculada ao usuário. Se omitido, utiliza a conta única do usuário. |
+| `tipo` | Texto (`"despesa"` ou `"receita"`) | Sim | Natureza da movimentação financeira. |
+| `descricao` | Texto (`string`) | Sim | Descrição da transação. Não pode estar vazia ou conter apenas espaços. |
+| `valor` | Número (`number`) | Sim | Valor numérico finito e maior que zero. |
+| `categoria` | Texto (`string`) | Não | Categoria da transação (padrão: `"Geral"`). |
 
 **Exemplo de requisição:**
 
@@ -166,42 +175,46 @@ Content-Type: application/json
 
 ```json
 {
+  "usuarioId": "6740ea108c00000000000010",
+  "contaId": "6740ea208c00000000000020",
+  "tipo": "despesa",
   "descricao": "Jogo Digital",
   "valor": 70.00,
   "categoria": "Jogos"
 }
 ```
 
-**Resposta de sucesso:** `201 Created`, com o registro criado. A transação é criada como tipo `Despesa` e status `Pendente`.
+**Resposta de sucesso:** `201 Created`, com o documento criado e `statusAprovacao` definido como `"pendente"`.
 
 ```json
 {
   "_id": "6740ea318c00000000000001",
+  "usuarioId": "6740ea108c00000000000010",
+  "contaId": "6740ea208c00000000000020",
+  "tipo": "despesa",
   "descricao": "Jogo Digital",
   "valor": 70.00,
   "categoria": "Jogos",
-  "tipo": "Despesa",
-  "status": "Pendente"
+  "statusAprovacao": "pendente"
 }
 ```
 
 **Erros possíveis:**
 
-- `400 Bad Request`: descrição ausente, não textual, vazia ou composta somente por espaços; valor ausente, vazio, não numérico, não finito, igual a zero ou negativo. A resposta é:
-
-```json
-{
-  "error": "Valor inválido."
-}
-```
-
-- `500 Internal Server Error`: erro externo ao fluxo de validação durante o processamento da requisição. Se a gravação no banco falhar dentro da tentativa de persistência, o controlador tenta criar o registro no fallback em memória e pode responder `201 Created`.
+- `400 Bad Request` (middleware de rota): `descricao` vazia/ausente ou `valor <= 0` / não numérico (`{"error": "Valor inválido."}`).
+- `400 Bad Request` (controlador): `usuarioId`, `contaId` ou `tipo` inválidos, ou usuário sem conta única válida (`{"erro": "Usuário, conta, tipo ou valor inválido."}`).
+- `404 Not Found`: `usuarioId` não encontrado no banco (`{"erro": "Usuário não encontrado."}`).
+- `503 Service Unavailable`: banco MongoDB desconectado (`{"erro": "Banco indisponível."}`).
 
 ### GET `/api/metas`
 
-Consulta as metas cadastradas.
+Consulta as metas financeiras cadastradas, com filtro opcional por `usuarioId`.
 
-**Parâmetros:** não possui parâmetros de rota, query ou corpo.
+**Parâmetros de query (opcionais):**
+
+| Parâmetro | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| `usuarioId` | `ObjectId` em texto | Não | Filtra as metas vinculadas ao usuário informado. |
 
 **Exemplo de requisição:**
 
@@ -209,37 +222,36 @@ Consulta as metas cadastradas.
 GET /api/metas
 ```
 
-**Resposta de sucesso:** `200 OK`, com uma lista de metas. O controlador retorna dados simulados se a consulta não encontrar registros ou se ocorrer falha na consulta ao banco.
+**Resposta de sucesso:** `200 OK`, com a lista de metas do banco ou da lista em memória `METAS_FALLBACK` quando o banco não está conectado.
 
 ```json
 [
   {
-    "id": "1",
-    "titulo": "Comprar um videogame novo",
-    "valorAtual": 210.00,
-    "valorTotal": 350.00,
-    "porcentagem": 60,
-    "icone": "🎮",
-    "cor": "#004590"
+    "_id": "6740ea408c00000000000030",
+    "usuarioId": "6740ea108c00000000000010",
+    "titulo": "Comprar uma bicicleta",
+    "valorAlvo": 600,
+    "valorAtual": 90,
+    "concluida": false
   }
 ]
 ```
 
-**Erros possíveis:** o controlador utiliza a lista simulada em memória quando ocorre uma falha na consulta, em vez de retornar um código de erro HTTP nesse caso.
+**Erros possíveis:** `500 Internal Server Error` se a consulta ao banco conectado falhar.
 
 ### POST `/api/metas`
 
-Cria uma meta no backend. A rota está implementada, embora a interface atual mantenha suas metas em estado local e não esteja integrada a esse endpoint.
+Cria uma meta financeira vinculada a um usuário (`usuarioId`).
 
 **Parâmetros do corpo da requisição:**
 
 | Parâmetro | Tipo | Obrigatório | Descrição |
 |---|---|---|---|
-| `titulo` | Texto (`string`) | Sim | Título da meta, obrigatório no modelo Mongoose. |
-| `valorTotal` | Número (`number`) ou valor conversível para número | Sim | Valor total pretendido para a meta, obrigatório no modelo. |
-| `valorAtual` | Número (`number`) ou valor conversível para número | Não | Valor já acumulado. O controlador utiliza `0` quando o campo é omitido ou avaliado como falso. |
-| `icone` | Texto (`string`) | Não | Ícone associado à meta. Padrão do controlador: `🎯`. |
-| `cor` | Texto (`string`) | Não | Cor associada à meta. Padrão: `#004590`. |
+| `usuarioId` | `ObjectId` em texto | Sim | Identificador do usuário proprietário da meta. |
+| `titulo` | Texto (`string`) | Sim | Título do objetivo financeiro. |
+| `valorAlvo` | Número (`number`) | Sim | Valor total pretendido para concluir a meta. |
+| `valorAtual` | Número (`number`) | Não | Valor inicial já acumulado (padrão: `0`). |
+| `prazo` | Data ISO (`string` / `Date`) | Não | Data limite opcional da meta (padrão: `null`). |
 
 **Exemplo de requisição:**
 
@@ -250,27 +262,20 @@ Content-Type: application/json
 
 ```json
 {
+  "usuarioId": "6740ea108c00000000000010",
   "titulo": "Comprar uma bicicleta",
-  "valorAtual": 90,
-  "valorTotal": 600,
-  "icone": "🚲",
-  "cor": "#2b88c0"
+  "valorAlvo": 600,
+  "valorAtual": 90
 }
 ```
 
-**Resposta de sucesso:** `201 Created`, com o documento criado.
+**Resposta de sucesso:** `201 Created`, com a meta persistida no MongoDB (ou adicionada em `METAS_FALLBACK` quando o banco está offline).
 
-**Erros possíveis:** `500 Internal Server Error` quando ocorre falha ao criar ou salvar a meta. O controlador responde com:
-
-```json
-{
-  "error": "Erro ao criar meta"
-}
-```
+**Erros possíveis:** `400 Bad Request` quando `usuarioId`, `titulo` ou `valorAlvo` estão ausentes ou inválidos.
 
 ### GET `/api/aprovacoes/pendentes`
 
-Lista as despesas que aguardam avaliação do responsável. O controlador filtra transações do tipo `Despesa` com status `Pendente`, ordenadas pela data em ordem decrescente.
+Lista as transações com `statusAprovacao: "pendente"` ordenadas por `createdAt` decrescente.
 
 **Parâmetros:** não possui parâmetros de rota, query ou corpo.
 
@@ -280,114 +285,133 @@ Lista as despesas que aguardam avaliação do responsável. O controlador filtra
 GET /api/aprovacoes/pendentes
 ```
 
-**Resposta de sucesso:** `200 OK`, com uma lista de despesas pendentes.
+**Resposta de sucesso:** `200 OK`, com a lista de transações pendentes no MongoDB.
 
-```json
-[
-  {
-    "_id": "6740ea318c00000000000001",
-    "descricao": "Jogo Digital",
-    "valor": 70.00,
-    "categoria": "Jogos",
-    "tipo": "Despesa",
-    "status": "Pendente",
-    "data": "2026-12-08T12:00:00.000Z"
-  }
-]
-```
+**Erros possíveis:**
+- `503 Service Unavailable`: banco de dados desconectado (`{"erro": "Banco indisponível."}`).
+- `500 Internal Server Error`: falha inesperada na consulta.
 
-**Erros possíveis:** `500 Internal Server Error` quando ocorre falha na consulta. A resposta contém:
+### PATCH `/api/aprovacoes/limite/:dependenteId`
 
-```json
-{
-  "error": "Não foi possível listar as despesas pendentes."
-}
-```
-
-### PATCH `/api/aprovacoes/:id/aprovar`
-
-Altera o status de uma despesa pendente para `Aprovada`.
+Configura o limite máximo de gasto diário (`controlePais.limiteGastoDiario`) de um dependente vinculado ao responsável.
 
 **Parâmetros:**
 
-| Parâmetro | Tipo | Obrigatório | Descrição |
-|---|---|---|---|
-| `id` | Identificador MongoDB (`ObjectId`) em texto | Sim | Identificador da transação informado no caminho da URL. |
+| Parâmetro | Local | Tipo | Obrigatório | Descrição |
+|---|---|---|---|---|
+| `dependenteId` | Rota (URL) | `ObjectId` em texto | Sim | Identificador do usuário dependente. |
+| `responsavelId` | Corpo JSON | `ObjectId` em texto | Sim | Identificador do responsável vinculado ao dependente. |
+| `limiteDiario` | Corpo JSON | Número (`number >= 0`) | Sim | Novo teto diário de gastos em reais. |
+
+**Exemplo de requisição:**
+
+```http
+PATCH /api/aprovacoes/limite/6740ea108c00000000000010
+Content-Type: application/json
+```
+
+```json
+{
+  "responsavelId": "6740ea008c00000000000001",
+  "limiteDiario": 50
+}
+```
+
+**Resposta de sucesso:** `200 OK`, confirmando o limite gravado no documento do dependente:
+
+```json
+{
+  "dependenteId": "6740ea108c00000000000010",
+  "limiteDiario": 50
+}
+```
+
+**Erros possíveis:** `400 Bad Request` (IDs ou limite inválidos), `403 Forbidden` (responsável não vinculado ao dependente) e `503 Service Unavailable` (banco desconectado).
+
+### PATCH `/api/aprovacoes/:id/aprovar`
+
+Aprova uma transação pendente em sessão transacional do MongoDB: valida o vínculo entre `responsavelId` e o dependente, verifica se a soma das despesas aprovadas no dia (fuso `UTC-3`) respeita `controlePais.limiteGastoDiario`, debita o valor em `Conta.saldo` e grava `statusAprovacao: "aprovada"` e `aprovadaEm`.
+
+**Parâmetros:**
+
+| Parâmetro | Local | Tipo | Obrigatório | Descrição |
+|---|---|---|---|---|
+| `id` | Rota (URL) | `ObjectId` em texto | Sim | Identificador da transação pendente. |
+| `responsavelId` | Corpo JSON | `ObjectId` em texto | Sim | Identificador do responsável vinculado ao dependente. |
 
 **Exemplo de requisição:**
 
 ```http
 PATCH /api/aprovacoes/6740ea318c00000000000001/aprovar
+Content-Type: application/json
 ```
-
-**Resposta de sucesso:** `200 OK`, com mensagem de confirmação e a transação atualizada.
 
 ```json
 {
-  "message": "Despesa aprovada com sucesso!",
+  "responsavelId": "6740ea008c00000000000001"
+}
+```
+
+**Resposta de sucesso:** `200 OK`, com o documento da transação atualizado:
+
+```json
+{
   "transacao": {
     "_id": "6740ea318c00000000000001",
-    "status": "Aprovada"
+    "statusAprovacao": "aprovada",
+    "aprovadaEm": "2026-12-10T15:30:00.000Z"
   }
 }
 ```
 
 **Erros possíveis:**
-
-- `400 Bad Request`: identificador inválido ou registro que não seja do tipo `Despesa`.
-- `404 Not Found`: não existe despesa com o identificador informado.
-- `409 Conflict`: a despesa já foi processada e não está mais pendente.
-- `500 Internal Server Error`: erro interno ao atualizar a despesa.
+- `400 Bad Request`: `id` ou `responsavelId` inválido, valor inválido ou conta inexistente/ambígua.
+- `403 Forbidden`: responsável não vinculado ao dependente dono da transação.
+- `404 Not Found`: transação não encontrada.
+- `409 Conflict`: transação já processada anteriormente, limite diário excedido ou saldo insuficiente na conta.
+- `503 Service Unavailable`: banco MongoDB desconectado.
 
 ### PATCH `/api/aprovacoes/:id/negar`
 
-Altera o status de uma despesa pendente para `Negada`.
+Rejeita uma transação pendente validando o vínculo do `responsavelId`, alterando `statusAprovacao` para `"rejeitada"` sem debitar o saldo da conta.
 
 **Parâmetros:**
 
-| Parâmetro | Tipo | Obrigatório | Descrição |
-|---|---|---|---|
-| `id` | Identificador MongoDB (`ObjectId`) em texto | Sim | Identificador da transação informado no caminho da URL. |
+| Parâmetro | Local | Tipo | Obrigatório | Descrição |
+|---|---|---|---|---|
+| `id` | Rota (URL) | `ObjectId` em texto | Sim | Identificador da transação pendente. |
+| `responsavelId` | Corpo JSON | `ObjectId` em texto | Sim | Identificador do responsável vinculado ao dependente. |
 
 **Exemplo de requisição:**
 
 ```http
 PATCH /api/aprovacoes/6740ea318c00000000000001/negar
+Content-Type: application/json
 ```
-
-**Resposta de sucesso:** `200 OK`, com mensagem de confirmação e a transação atualizada.
 
 ```json
 {
-  "message": "Despesa negada com sucesso!",
-  "transacao": {
-    "_id": "6740ea318c00000000000001",
-    "status": "Negada"
-  }
+  "responsavelId": "6740ea008c00000000000001"
 }
 ```
 
-**Erros possíveis:**
+**Resposta de sucesso:** `200 OK`, retornando `{ "transacao": { "_id": "...", "statusAprovacao": "rejeitada" } }`.
 
-- `400 Bad Request`: identificador inválido ou registro que não seja do tipo `Despesa`.
-- `404 Not Found`: não existe despesa com o identificador informado.
-- `409 Conflict`: a despesa já foi processada e não está mais pendente.
-- `500 Internal Server Error`: erro interno ao atualizar a despesa.
-
-**Observação sobre o processamento da aprovação:** no backend atual, os dois endpoints PATCH modificam somente o campo `status` da transação. Eles não debitam o saldo da conta. O `FinanceContext` do frontend atualiza o saldo local após uma resposta de aprovação bem-sucedida. Essa implementação deve ser considerada ao evoluir a regra de negócio para que a operação financeira seja executada e persistida no backend.
+**Erros possíveis:** `400 Bad Request`, `403 Forbidden`, `404 Not Found`, `409 Conflict` (já processada) e `503 Service Unavailable`.
 
 ### Resumo dos endpoints
 
 | Método | Rota | Finalidade | Sucesso | Principais erros |
 |---|---|---|---|---|
 | `GET` | `/api/health` | Verificar disponibilidade da API | `200` | `500` |
-| `GET` | `/api/transacoes` | Listar transações | `200` | Utiliza fallback em memória em caso de falha |
-| `POST` | `/api/transacoes` | Criar solicitação de despesa | `201` | `400`, `500` |
-| `GET` | `/api/metas` | Consultar metas | `200` | Utiliza lista simulada em caso de falha |
-| `POST` | `/api/metas` | Criar meta no backend | `201` | `500` |
-| `GET` | `/api/aprovacoes/pendentes` | Listar despesas pendentes | `200` | `500` |
-| `PATCH` | `/api/aprovacoes/:id/aprovar` | Marcar despesa como aprovada | `200` | `400`, `404`, `409`, `500` |
-| `PATCH` | `/api/aprovacoes/:id/negar` | Marcar despesa como negada | `200` | `400`, `404`, `409`, `500` |
+| `GET` | `/api/transacoes` | Listar transações (com filtro opcional `usuarioId`) | `200` | Fallback em memória sem banco; `500` |
+| `POST` | `/api/transacoes` | Criar transação vinculada a usuário e conta | `201` | `400`, `404`, `503` |
+| `GET` | `/api/metas` | Consultar metas (com filtro opcional `usuarioId`) | `200` | Fallback em memória sem banco; `500` |
+| `POST` | `/api/metas` | Criar meta vinculada a `usuarioId` | `201` | `400` |
+| `GET` | `/api/aprovacoes/pendentes` | Listar transações pendentes de aprovação | `200` | `500`, `503` |
+| `PATCH` | `/api/aprovacoes/limite/:dependenteId` | Configurar limite diário do dependente | `200` | `400`, `403`, `503` |
+| `PATCH` | `/api/aprovacoes/:id/aprovar` | Aprovar transação e debitar saldo da conta | `200` | `400`, `403`, `404`, `409`, `503` |
+| `PATCH` | `/api/aprovacoes/:id/negar` | Rejeitar transação sem debitar saldo | `200` | `400`, `403`, `404`, `409`, `503` |
 
 ## 4. Próximas seções previstas
 
@@ -414,10 +438,10 @@ A tabela abaixo registra o vínculo entre requisitos e implementação sem atrib
 | **RF01** | Cadastro de usuários e seleção de versão (Basic/Premium) | Modelos de usuário existem no backend. Login e cadastro ainda não estão implementados; o projeto utiliza um seletor temporário de perfil. |
 | **RF02** | Estabelecimento de metas financeiras | A interface apresenta metas e barras de progresso. A integração da interface com as rotas de metas ainda não está concluída. |
 | **RF03** | Registro e visualização de gastos diários | Implementado na interface e na API: `POST /api/transacoes` registra solicitações e `GET /api/transacoes` lista registros, com validação dos dados de entrada. |
-| **RF04** | Dicas financeiras inteligentes (IA) | Existe um card fixo de dica na `HomeScreen`. Não há integração com serviço de IA identificada no código analisado. |
-| **RF05** | Notificações e materiais educativos sobre finanças | A tela `AprenderScreen` apresenta conteúdos educativos e pontuação. Não foi identificada implementação de notificações. |
-| **RF06** | Operação em modo offline / contingência | Há fallback em memória no backend para transações e estado local no `FinanceContext` quando a API não está disponível. Isso não representa persistência ou sincronização offline garantida. |
-| **RF08** | Funcionalidades de controle parental (Premium) | O painel parental e as rotas de listagem e atualização de status das aprovações estão implementados. O PATCH do backend altera o status; o débito do saldo ocorre no frontend. |
+| **RF04** | Dicas financeiras inteligentes (IA) | A `HomeScreen` exibe um carrossel rotativo local de dicas financeiras e vídeos curtos pré-renderizados. Não há integração dinâmica em tempo real com API externa de IA generativa. |
+| **RF05** | Notificações e materiais educativos sobre finanças | Implementado em estado local na interface: vídeos educativos, trilha com mini-quiz obrigatório em `AprenderScreen` e central de notificações in-app para Dependente e Responsável. Push notifications nativas permanecem previstas para a entrega final. |
+| **RF06** | Operação em modo offline / contingência | Há fallback em memória no backend para listagens e estado local no `FinanceContext` quando a API ou o banco não estão disponíveis. Isso não representa sincronização offline persistente. |
+| **RF08** | Funcionalidades de controle parental (Premium) | Painel parental e rotas `/api/aprovacoes` implementados, incluindo configuração de limite diário (`PATCH /api/aprovacoes/limite/:dependenteId`) e aprovação transacional com débito em `Conta.saldo` quando o MongoDB está conectado (com contingência local no frontend quando desconectado). |
 
 ### Requisitos não funcionais
 
