@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Sheet from '../components/Sheet';
 import {
   converterValorDigitado,
+  formatarDataHora,
   formatarMoeda,
   limparValorDigitado
 } from '../utils/formatadores';
@@ -28,6 +29,9 @@ export default function PainelPaisScreen({ onBackToChild }) {
     aprovarDespesa,
     negarDespesa,
     adicionarNotificacao,
+    notificacoesPais,
+    notificacoesPaisNaoLidas,
+    marcarNotificacoesPaisLidas,
     mostrarToast
   } = useFinance();
 
@@ -138,6 +142,64 @@ export default function PainelPaisScreen({ onBackToChild }) {
         >
           <Text style={styles.adjustButtonText}>Ajustar Limites</Text>
         </TouchableOpacity>
+
+        {/* NOTIFICAÇÕES DE APRENDIZADO & QUIZ DO DEPENDENTE */}
+        <View style={styles.estudosHeader}>
+          <View style={styles.estudosTituloRow}>
+            <Text style={styles.estudosTitle}>Notificações de Estudos</Text>
+            {notificacoesPaisNaoLidas > 0 ? (
+              <View style={styles.estudosBadge}>
+                <Text style={styles.estudosBadgeText}>{notificacoesPaisNaoLidas}</Text>
+              </View>
+            ) : null}
+          </View>
+          {notificacoesPaisNaoLidas > 0 ? (
+            <TouchableOpacity onPress={marcarNotificacoesPaisLidas} activeOpacity={0.8}>
+              <Text style={styles.marcarVistasText}>Marcar vistas</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {notificacoesPais.length === 0 ? (
+          <View style={styles.estudosEmpty}>
+            <Ionicons name="school-outline" size={26} color="#004590" />
+            <Text style={styles.estudosEmptyText}>
+              Quando o dependente assistir a um vídeo e passar no mini-quiz, a confirmação com a nota aparecerá aqui.
+            </Text>
+          </View>
+        ) : (
+          notificacoesPais.map((aviso) => (
+            <View
+              key={aviso.id}
+              style={[styles.estudoCard, !aviso.lida && styles.estudoCardNaoLido]}
+            >
+              <View
+                style={[
+                  styles.estudoIcone,
+                  { backgroundColor: aviso.tipo === 'recompensa' ? '#fff4d6' : '#e4f8ed' }
+                ]}
+              >
+                <Ionicons
+                  name={aviso.tipo === 'recompensa' ? 'gift-outline' : 'school-outline'}
+                  size={20}
+                  color={aviso.tipo === 'recompensa' ? '#c87f00' : '#2e9e6b'}
+                />
+              </View>
+              <View style={styles.estudoBody}>
+                <View style={styles.estudoTopo}>
+                  <Text style={styles.estudoTitulo}>{aviso.titulo}</Text>
+                  {!aviso.lida ? (
+                    <View style={styles.novoTag}>
+                      <Text style={styles.novoTagText}>Novo</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.estudoMensagem}>{aviso.mensagem}</Text>
+                <Text style={styles.estudoData}>{formatarDataHora(aviso.data)}</Text>
+              </View>
+            </View>
+          ))
+        )}
 
       </ScrollView>
 
@@ -343,5 +405,116 @@ const styles = StyleSheet.create({
     color: '#004590',
     fontSize: 13,
     fontWeight: 'bold'
+  },
+  estudosHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 28,
+    marginBottom: 12
+  },
+  estudosTituloRow: {
+    flexDirection: 'row',
+    alignItems: 'center'
+  },
+  estudosTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#0c121a'
+  },
+  estudosBadge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#f99032',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    marginLeft: 8
+  },
+  estudosBadgeText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: 'bold'
+  },
+  marcarVistasText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#004590'
+  },
+  estudosEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f2faff',
+    borderWidth: 1,
+    borderColor: '#b4d6ef',
+    borderRadius: 20,
+    padding: 16
+  },
+  estudosEmptyText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#3e4858',
+    lineHeight: 18,
+    marginLeft: 12
+  },
+  estudoCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#f8fcff',
+    borderWidth: 1,
+    borderColor: '#d8eaf8',
+    borderRadius: 20,
+    padding: 14,
+    marginBottom: 10
+  },
+  estudoCardNaoLido: {
+    backgroundColor: '#eef8ff',
+    borderColor: '#9ed5fd'
+  },
+  estudoIcone: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12
+  },
+  estudoBody: {
+    flex: 1
+  },
+  estudoTopo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 3
+  },
+  estudoTitulo: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#0c121a',
+    marginRight: 8
+  },
+  novoTag: {
+    backgroundColor: '#2e9e6b',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10
+  },
+  novoTagText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: 'bold'
+  },
+  estudoMensagem: {
+    fontSize: 13,
+    color: '#3e4858',
+    lineHeight: 18
+  },
+  estudoData: {
+    fontSize: 11,
+    color: '#6b7788',
+    marginTop: 5
   }
 });
