@@ -26,7 +26,7 @@ export default function AprenderScreen({ onNavigate }) {
     videosIniciados,
     registrarCliqueVideo,
     resultadosQuiz,
-    concluirAula,
+    registrarRespostaQuiz,
     resgates,
     resgatarRecompensa,
     mostrarToast
@@ -135,26 +135,33 @@ export default function AprenderScreen({ onNavigate }) {
       return;
     }
 
-    // Finalizou a última pergunta
+    // Finalizou a última pergunta: registra SEMPRE na central de notificações do responsável
     const minimoNecessario = Math.min(2, perguntas.length);
     setAcertosQuiz(novoTotalAcertos);
 
-    if (novoTotalAcertos >= minimoNecessario) {
-      const creditou = concluirAula(aulaSelecionada, {
-        acertos: novoTotalAcertos,
-        total: perguntas.length
-      });
-      setGanhouPontosQuiz(creditou);
+    const resultado = registrarRespostaQuiz(aulaSelecionada, {
+      acertos: novoTotalAcertos,
+      total: perguntas.length,
+      minimo: minimoNecessario
+    });
 
-      if (creditou) {
+    setGanhouPontosQuiz(resultado.creditouPontos);
+
+    if (resultado.aprovado) {
+      if (resultado.creditouPontos) {
         mostrarToast(
           `Parabéns! +${aulaSelecionada.pontos} pontos adicionados e responsável notificado!`
         );
       } else {
-        mostrarToast(`Muito bem! Você acertou ${novoTotalAcertos} de ${perguntas.length}.`);
+        mostrarToast(
+          `Muito bem! Você acertou ${novoTotalAcertos}/${perguntas.length} (registrado para o responsável).`
+        );
       }
     } else {
-      setGanhouPontosQuiz(false);
+      mostrarToast(
+        `Você acertou ${novoTotalAcertos}/${perguntas.length}. Tente novamente após rever o vídeo!`,
+        'erro'
+      );
     }
 
     setEtapaQuiz('resultado');
