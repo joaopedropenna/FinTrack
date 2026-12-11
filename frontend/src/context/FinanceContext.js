@@ -322,7 +322,7 @@ export const FinanceProvider = ({ children }) => {
     [notificacoes]
   );
 
-  const adicionarNotificacaoPais = useCallback(({ tipo = 'quiz', titulo, mensagem }) => {
+  const adicionarNotificacaoPais = useCallback(({ tipo = 'aula', titulo, mensagem }) => {
     setNotificacoesPais(prev => [
       {
         id: `np-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -336,8 +336,18 @@ export const FinanceProvider = ({ children }) => {
     ]);
   }, []);
 
+  const marcarNotificacaoPaisLida = useCallback((id) => {
+    setNotificacoesPais(prev =>
+      prev.map(item => (item.id === id ? { ...item, lida: true } : item))
+    );
+  }, []);
+
   const marcarNotificacoesPaisLidas = useCallback(() => {
     setNotificacoesPais(prev => prev.map(item => ({ ...item, lida: true })));
+  }, []);
+
+  const limparNotificacoesPaisLidas = useCallback(() => {
+    setNotificacoesPais(prev => prev.filter(item => !item.lida));
   }, []);
 
   const notificacoesPaisNaoLidas = useMemo(
@@ -455,6 +465,12 @@ export const FinanceProvider = ({ children }) => {
       mensagem: `Seu pedido de ${formatarMoeda(valorNumerico)} em ${payload.descricao} foi enviado para aprovação dos seus responsáveis.`
     });
 
+    adicionarNotificacaoPais({
+      tipo: 'despesa',
+      titulo: 'Nova despesa para aprovar',
+      mensagem: `Léo solicitou aprovação de ${formatarMoeda(valorNumerico)} em "${payload.descricao}".`
+    });
+
     return resultado;
   };
 
@@ -538,23 +554,70 @@ export const FinanceProvider = ({ children }) => {
     setVideosIniciados(prev => (prev.includes(aulaId) ? prev : [...prev, aulaId]));
   }, []);
 
-  const concluirAula = useCallback((aula, resultadoQuiz = null) => {
-    const acertos = resultadoQuiz?.acertos ?? null;
-    const total = resultadoQuiz?.total ?? null;
+  const registrarRespostaQuiz = useCallback((aula, { acertos, total, minimo }) => {
+    setResultadosQuiz(prev => {
+      const anterior = prev[aula.id];
+      const melhorAcerto = anterior ? Math.max(anterior.acertos, acertos) : acertos;
+      return {
+        ...prev,
+        [aula.id]: {
+          acertos: melhorAcerto,
+          total,
+          data: Date.now()
+        }
+      };
+    });
 
-    if (acertos !== null && total !== null) {
-      setResultadosQuiz(prev => {
-        const anterior = prev[aula.id];
-        const melhorAcerto = anterior ? Math.max(anterior.acertos, acertos) : acertos;
-        return {
-          ...prev,
-          [aula.id]: {
-            acertos: melhorAcerto,
-            total,
-            data: Date.now()
-          }
-        };
+    const aprovado = acertos >= minimo;
+    const jaConcluida = aulasConcluidas.includes(aula.id);
+
+    if (!aprovado) {
+      adicionarNotificacaoPais({
+        tipo: 'aula',
+        titulo: `Tentativa no quiz (${acertos}/${total} acertos)`,
+        mensagem: `Léo respondeu o quiz de "${aula.titulo}" e acertou ${acertos} de ${total} perguntas (mínimo ${minimo}/${total} para liberar os +${aula.pontos} pts).`
       });
+      return { aprovado: false, creditouPontos: false };
+    }
+
+    if (jaConcluida) {
+      adicionarNotificacaoPais({
+        tipo: 'aula',
+        titulo: `Quiz revisado (${acertos}/${total} acertos)`,
+        mensagem: `Léo respondeu novamente o quiz de "${aula.titulo}" e acertou ${acertos} de ${total} perguntas.`
+      });
+      return { aprovado: true, creditouPontos: false };
+    }
+
+    setAulasConcluidas(prev => [...prev, aula.id]);
+    setPontos(prev => prev + aula.pontos);
+
+    adicionarNotificacao({
+      tipo: 'aula',
+      titulo: 'Aula concluída',
+      mensagem: `Você concluiu "${aula.titulo}" acertando ${acertos} de ${total} no quiz e ganhou ${aula.pontos} pontos.`,
+      destino: 'Aprender'
+    });
+
+    adicionarNotificacaoPais({
+      tipo: 'aula',
+      titulo: `Quiz concluído (${acertos}/${total} acertos)`,
+      mensagem: `Léo assistiu e concluiu "${aula.titulo}", acertando ${acertos} de ${total} perguntas no quiz (+${aula.pontos} pts).`
+    });
+
+    return { aprovado: true, creditouPontos: true };
+  }, [aulasConcluidas, adicionarNotificacao, adicionarNotificacaoPais]);
+
+  const concluirAula = useCallback((aula, resultadoQuiz = null) => {
+    if (resultadoQuiz && typeof resultadoQuiz.acertos === 'number') {
+      const total = resultadoQuiz.total || 3;
+      const minimo = resultadoQuiz.minimo || Math.min(2, total);
+      const res = registrarRespostaQuiz(aula, {
+        acertos: resultadoQuiz.acertos,
+        total,
+        minimo
+      });
+      return res.creditouPontos;
     }
 
     if (aulasConcluidas.includes(aula.id)) {
@@ -564,32 +627,21 @@ export const FinanceProvider = ({ children }) => {
     setAulasConcluidas(prev => [...prev, aula.id]);
     setPontos(prev => prev + aula.pontos);
 
-    const detalheQuiz =
-      acertos !== null && total !== null
-        ? ` acertando ${acertos} de ${total} no quiz`
-        : '';
-
     adicionarNotificacao({
       tipo: 'aula',
       titulo: 'Aula concluída',
-      mensagem: `Você concluiu "${aula.titulo}"${detalheQuiz} e ganhou ${aula.pontos} pontos.`,
+      mensagem: `Você concluiu "${aula.titulo}" e ganhou ${aula.pontos} pontos.`,
       destino: 'Aprender'
     });
 
     adicionarNotificacaoPais({
-      tipo: 'quiz',
-      titulo:
-        acertos !== null && total !== null
-          ? `Aula concluída (${acertos}/${total} acertos)`
-          : 'Aula concluída',
-      mensagem:
-        acertos !== null && total !== null
-          ? `Léo assistiu e concluiu "${aula.titulo}", acertando ${acertos} de ${total} perguntas no quiz (+${aula.pontos} pts).`
-          : `Léo concluiu a aula "${aula.titulo}" (+${aula.pontos} pts).`
+      tipo: 'aula',
+      titulo: 'Aula concluída',
+      mensagem: `Léo concluiu a aula "${aula.titulo}" (+${aula.pontos} pts).`
     });
 
     return true;
-  }, [aulasConcluidas, adicionarNotificacao, adicionarNotificacaoPais]);
+  }, [aulasConcluidas, adicionarNotificacao, adicionarNotificacaoPais, registrarRespostaQuiz]);
 
   const resgatarRecompensa = useCallback((recompensa) => {
     if (pontos < recompensa.custo) {
@@ -806,13 +858,16 @@ export const FinanceProvider = ({ children }) => {
         videosIniciados,
         registrarCliqueVideo,
         resultadosQuiz,
+        registrarRespostaQuiz,
         concluirAula,
         resgates,
         resgatarRecompensa,
 
         notificacoesPais,
         notificacoesPaisNaoLidas,
+        marcarNotificacaoPaisLida,
         marcarNotificacoesPaisLidas,
+        limparNotificacoesPaisLidas,
 
         diasPresenca,
         presencaHoje,
