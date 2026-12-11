@@ -37,9 +37,9 @@ O sistema também funciona como PWA (Progressive Web App), podendo ser instalado
 
 | Camada | Tecnologia | Uso no projeto |
 | --- | --- | --- |
-| Frontend | React Native (Expo SDK 52) | Interface mobile e versão web/PWA |
-| Backend | Node.js + Express | API REST para regras de negócio e aprovações |
-| Banco de Dados | MongoDB Atlas (Mongoose) | Persistência NoSQL com fallback em memória para testes offline |
+| Frontend | React Native (0.89X) (Expo SDK 52) | Interface mobile e versão web/PWA |
+| Backend | Node.js (24 LTS) + Express (5.X) | API REST para regras de negócio e aprovações |
+| Banco de Dados | MongoDB Atlas (Mongoose - M10 Free) | Persistência NoSQL com fallback em memória para testes offline |
 | Prototipação | Figma | Design das telas do aplicativo |
 
 Documentação adicional disponível no repositório:
@@ -50,6 +50,8 @@ Documentação adicional disponível no repositório:
 
 ### Pré-requisitos
 - Node.js 18 ou superior.
+- Link do Node.js: https://nodejs.org/pt-br.
+- Comando de verificação do Node: --version.
 
 ### Passo a passo
 
