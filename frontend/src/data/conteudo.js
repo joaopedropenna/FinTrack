@@ -206,7 +206,39 @@ export const AULAS = [
       ],
       correta: 1,
       explicacao: 'Guardar primeiro garante que o dinheiro para suas metas não seja gasto sem querer.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'Ao receber a mesada, qual é a melhor primeira atitude?',
+        opcoes: [
+          'Gastar tudo logo, antes que acabe',
+          'Separar uma parte para guardar antes de gastar',
+          'Emprestar todo o valor para os amigos'
+        ],
+        correta: 1,
+        explicacao: 'Guardar primeiro garante que o dinheiro das suas metas não seja gasto por impulso.'
+      },
+      {
+        texto: 'Como dividir a mesada ajuda ela a durar o mês inteiro?',
+        opcoes: [
+          'Separando partes para guardar, usar no dia a dia e metas',
+          'Deixando tudo misturado para gastar sem planejar',
+          'Comprando o item mais caro logo no primeiro dia'
+        ],
+        correta: 0,
+        explicacao: 'Dividir em partes claras evita que pequenos gastos consumam toda a mesada na primeira semana.'
+      },
+      {
+        texto: 'O que acontece quando você guarda um valor pequeno toda semana com constância?',
+        opcoes: [
+          'Não faz diferença nenhuma no fim do ano',
+          'O valor desaparece com o tempo',
+          'Os valores se somam e permitem conquistar objetivos maiores'
+        ],
+        correta: 2,
+        explicacao: 'A constância semanal acumula um ótimo saldo ao longo dos meses!'
+      }
+    ]
   },
   {
     id: 'aula-necessidade',
@@ -251,7 +283,39 @@ export const AULAS = [
       ],
       correta: 0,
       explicacao: 'Esperar um tempo reduz as compras por impulso e ajuda a escolher melhor.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'Qual das opções abaixo é um exemplo de necessidade básica?',
+        opcoes: [
+          'Uma skin rara no jogo favorito',
+          'Material escolar e transporte para a aula',
+          'Um terceiro fone colorido igual ao dos amigos'
+        ],
+        correta: 1,
+        explicacao: 'Necessidades são itens essenciais para estudar, viver bem e cumprir a rotina.'
+      },
+      {
+        texto: 'Você viu algo legal na vitrine e quer comprar na hora. O que a regra das 24 horas recomenda?',
+        opcoes: [
+          'Esperar um dia inteiro para ver se ainda faz sentido',
+          'Comprar em menos de 24 segundos para não pensar muito',
+          'Pedir dinheiro emprestado na mesma hora'
+        ],
+        correta: 0,
+        explicacao: 'Esperar 24 horas filtra vontades passageiras e evita arrependimento.'
+      },
+      {
+        texto: 'Antes de gastar com um desejo do momento, o que vale conferir no aplicativo?',
+        opcoes: [
+          'Apenas se a cor do produto está na moda',
+          'Se essa compra vai atrasar uma meta importante que você criou',
+          'Quantas curtidas o produto teve nas redes sociais'
+        ],
+        correta: 1,
+        explicacao: 'Comparar o gasto imediato com sua meta ajuda a priorizar o que realmente importa.'
+      }
+    ]
   },
   {
     id: 'aula-jogos',
@@ -296,7 +360,39 @@ export const AULAS = [
       ],
       correta: 2,
       explicacao: 'Nunca compartilhe dados de cartão ou senhas. Avisar um adulto protege você e sua família.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'Moedas virtuais, diamantes e passes dentro de jogos online:',
+        opcoes: [
+          'Não custam nada na vida real',
+          'São pagos com dinheiro de verdade quando comprados na loja',
+          'Sempre devolvem o dobro em dinheiro depois'
+        ],
+        correta: 1,
+        explicacao: 'Compras dentro de jogos debitam dinheiro real do saldo ou do cartão dos responsáveis.'
+      },
+      {
+        texto: 'Um site desconhecido promete skins grátis se você digitar senha ou cartão dos pais. O que fazer?',
+        opcoes: [
+          'Digitar rápido antes que a oferta acabe',
+          'Enviar para o grupo de amigos testar primeiro',
+          'Fechar a página, não informar nada e avisar seus responsáveis'
+        ],
+        correta: 2,
+        explicacao: 'Promessas de itens pagos de graça em troca de dados são golpes para roubar contas e cartões.'
+      },
+      {
+        texto: 'Qual é a forma correta de fazer uma compra em um jogo?',
+        opcoes: [
+          'Conversar antes com seus pais e pedir aprovação',
+          'Usar um cartão salvo escondido de madrugada',
+          'Clicar em comprar várias vezes seguidas'
+        ],
+        correta: 0,
+        explicacao: 'Combinar e pedir aprovação aos responsáveis mantém os gastos sob controle e seguros.'
+      }
+    ]
   },
   {
     id: 'aula-investir',
@@ -335,7 +431,39 @@ export const AULAS = [
       ],
       correta: 1,
       explicacao: 'Investir é fazer o dinheiro trabalhar para você, com planejamento e paciência.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'O que significa investir o dinheiro?',
+        opcoes: [
+          'Gastar tudo em compras imediatas',
+          'Aplicar o dinheiro para render e crescer ao longo do tempo',
+          'Deixar as notas escondidas embaixo do colchão'
+        ],
+        correta: 1,
+        explicacao: 'Investir faz o dinheiro trabalhar a seu favor gerando rendimentos com o tempo.'
+      },
+      {
+        texto: 'Alguém na internet promete dobrar seu dinheiro em 2 dias sem risco. Qual deve ser sua reação?',
+        opcoes: [
+          'Desconfiar na hora, pois promessas de lucro fácil costumam ser golpe',
+          'Entregar toda a mesada imediatamente',
+          'Pedir para os amigos entrarem também'
+        ],
+        correta: 0,
+        explicacao: 'Investimentos reais exigem tempo, paciência e segurança — não existe dinheiro mágico.'
+      },
+      {
+        texto: 'Como um jovem menor de idade deve dar os primeiros passos nos investimentos?',
+        opcoes: [
+          'Abrindo contas em sites desconhecidos sozinho',
+          'Apenas quando tiver milhares de reais',
+          'Estudando o básico e investindo sempre junto com os pais ou responsáveis'
+        ],
+        correta: 2,
+        explicacao: 'O acompanhamento dos responsáveis é indispensável para escolher opções seguras e autorizadas.'
+      }
+    ]
   },
   {
     id: 'aula-juros',
@@ -374,7 +502,39 @@ export const AULAS = [
       ],
       correta: 1,
       explicacao: 'Os juros somam um valor extra ao que você guardou, e o total cresce com o tempo.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'Se você guarda dinheiro em uma aplicação segura que rende juros, o que acontece com o tempo?',
+        opcoes: [
+          'O valor guardado diminui todo mês',
+          'O valor guardado cresce com os rendimentos',
+          'O saldo fica bloqueado para sempre'
+        ],
+        correta: 1,
+        explicacao: 'Quando você poupa e investe, os juros somam um valor extra ao seu saldo.'
+      },
+      {
+        texto: 'E quando uma pessoa atrasa uma conta ou faz uma dívida com juros altos?',
+        opcoes: [
+          'A dívida fica maior e mais cara para pagar',
+          'A dívida some sozinha depois de um mês',
+          'Ela ganha um prêmio em dinheiro'
+        ],
+        correta: 0,
+        explicacao: 'Nas dívidas, os juros funcionam contra você, aumentando o valor que precisa ser pago.'
+      },
+      {
+        texto: 'Por que os juros compostos são chamados de efeito "bola de neve"?',
+        opcoes: [
+          'Porque só funcionam no inverno',
+          'Porque o rendimento passa a render também sobre os ganhos anteriores',
+          'Porque congelam o dinheiro na conta'
+        ],
+        correta: 1,
+        explicacao: 'Juros sobre juros aceleram o crescimento de quem poupa com regularidade.'
+      }
+    ]
   },
   {
     id: 'aula-orcamento',
@@ -413,7 +573,39 @@ export const AULAS = [
       ],
       correta: 0,
       explicacao: 'Com o orçamento você enxerga para onde o dinheiro vai e decide melhor.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'O que é um orçamento pessoal?',
+        opcoes: [
+          'Um plano simples que mostra quanto dinheiro entra e quanto sai',
+          'Uma lista infinita de compras sem olhar o preço',
+          'Um imposto cobrado pelo banco'
+        ],
+        correta: 0,
+        explicacao: 'O orçamento funciona como um mapa para saber exatamente para onde seu dinheiro vai.'
+      },
+      {
+        texto: 'Qual é a regra principal para manter um orçamento saudável?',
+        opcoes: [
+          'Gastar mais do que recebe todos os meses',
+          'Gastar menos do que entra e reservar parte para suas metas',
+          'Nunca anotar os pequenos gastos'
+        ],
+        correta: 1,
+        explicacao: 'Gastar menos do que recebe evita aperto e garante progresso nas suas metas.'
+      },
+      {
+        texto: 'Com que frequência vale revisar seus gastos no orçamento?',
+        opcoes: [
+          'Apenas uma vez a cada cinco anos',
+          'Nunca, para não se preocupar',
+          'Toda semana ou ao longo do mês para ajustar excessos cedo'
+        ],
+        correta: 2,
+        explicacao: 'Acompanhar toda semana evita surpresas e mantém o limite diário em dia.'
+      }
+    ]
   },
   {
     id: 'aula-compras-online',
@@ -452,7 +644,39 @@ export const AULAS = [
       ],
       correta: 2,
       explicacao: 'Sites confiáveis e a companhia de um adulto reduzem muito o risco de golpes.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'Qual atitude é a mais segura na hora de fazer uma compra pela internet?',
+        opcoes: [
+          'Clicar em qualquer anúncio com 95% de desconto',
+          'Mandar foto frente e verso do cartão por mensagem',
+          'Conferir se a loja é oficial e finalizar sempre junto com seus pais'
+        ],
+        correta: 2,
+        explicacao: 'Conferir a reputação da loja com um adulto evita cair em páginas falsas.'
+      },
+      {
+        texto: 'Qual destes sinais costuma indicar golpe em compras online?',
+        opcoes: [
+          'Preço muito abaixo do normal em um link recebido por mensagem desconhecida',
+          'Site oficial conhecido com cadeado de segurança e nota fiscal',
+          'Compra revisada pelos seus responsáveis'
+        ],
+        correta: 0,
+        explicacao: 'Ofertas milagrosas enviadas por links estranhos são a isca mais comum de golpistas.'
+      },
+      {
+        texto: 'Códigos recebidos por SMS ou senhas da conta devem ser:',
+        opcoes: [
+          'Enviados para qualquer pessoa que pedir no chat',
+          'Mantidos em segredo e nunca compartilhados com estranhos',
+          'Publicados no perfil para não esquecer'
+        ],
+        correta: 1,
+        explicacao: 'Senhas e códigos de verificação são pessoais e protegem sua conta.'
+      }
+    ]
   },
   {
     id: 'aula-metas',
@@ -487,7 +711,39 @@ export const AULAS = [
       opcoes: ['R$ 10,00', 'R$ 30,00', 'R$ 100,00'],
       correta: 1,
       explicacao: '300 dividido por 10 semanas dá R$ 30,00 por semana.'
-    }
+    },
+    perguntas: [
+      {
+        texto: 'O que torna uma meta financeira muito mais fácil de alcançar?',
+        opcoes: [
+          'Definir um valor claro e um prazo para juntar aos poucos',
+          'Não saber quanto custa e torcer para dar certo',
+          'Desistir na primeira semana se faltar dinheiro'
+        ],
+        correta: 0,
+        explicacao: 'Quando você define valor e prazo, sabe exatamente quanto guardar por semana.'
+      },
+      {
+        texto: 'Para juntar R$ 300,00 em 10 semanas, quanto você precisa guardar por semana?',
+        opcoes: [
+          'R$ 10,00 por semana',
+          'R$ 30,00 por semana',
+          'R$ 100,00 por semana'
+        ],
+        correta: 1,
+        explicacao: 'Dividindo R$ 300 por 10 semanas, o esforço fica organizado em R$ 30 por semana.'
+      },
+      {
+        texto: 'Por que acompanhar a barra de progresso da meta no aplicativo ajuda?',
+        opcoes: [
+          'Porque faz o produto ficar de graça automaticamente',
+          'Porque mantém você motivado ao ver cada conquista semanal',
+          'Porque impede você de criar novas metas no futuro'
+        ],
+        correta: 1,
+        explicacao: 'Visualizar sua evolução dá motivação para manter o hábito de poupar até os 100%.'
+      }
+    ]
   }
 ];
 

@@ -250,6 +250,9 @@ export const FinanceProvider = ({ children }) => {
   const [preferenciasNotificacao, setPreferenciasNotificacao] = useState(PREFERENCIAS_INICIAIS);
   const [diasPresenca, setDiasPresenca] = useState(criarPresencaInicial);
   const [aulasConcluidas, setAulasConcluidas] = useState([]);
+  const [videosIniciados, setVideosIniciados] = useState([]);
+  const [resultadosQuiz, setResultadosQuiz] = useState({});
+  const [notificacoesPais, setNotificacoesPais] = useState([]);
   const [resgates, setResgates] = useState([]);
 
   // Aviso rápido exibido na parte de baixo da tela.
@@ -317,6 +320,29 @@ export const FinanceProvider = ({ children }) => {
   const notificacoesNaoLidas = useMemo(
     () => notificacoes.filter(item => !item.lida).length,
     [notificacoes]
+  );
+
+  const adicionarNotificacaoPais = useCallback(({ tipo = 'quiz', titulo, mensagem }) => {
+    setNotificacoesPais(prev => [
+      {
+        id: `np-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        tipo,
+        titulo,
+        mensagem,
+        data: Date.now(),
+        lida: false
+      },
+      ...prev
+    ]);
+  }, []);
+
+  const marcarNotificacoesPaisLidas = useCallback(() => {
+    setNotificacoesPais(prev => prev.map(item => ({ ...item, lida: true })));
+  }, []);
+
+  const notificacoesPaisNaoLidas = useMemo(
+    () => notificacoesPais.filter(item => !item.lida).length,
+    [notificacoesPais]
   );
 
   // ---------------------------------------------------------------
@@ -508,7 +534,29 @@ export const FinanceProvider = ({ children }) => {
     setPontos(prev => prev + qtd);
   };
 
-  const concluirAula = useCallback((aula) => {
+  const registrarCliqueVideo = useCallback((aulaId) => {
+    setVideosIniciados(prev => (prev.includes(aulaId) ? prev : [...prev, aulaId]));
+  }, []);
+
+  const concluirAula = useCallback((aula, resultadoQuiz = null) => {
+    const acertos = resultadoQuiz?.acertos ?? null;
+    const total = resultadoQuiz?.total ?? null;
+
+    if (acertos !== null && total !== null) {
+      setResultadosQuiz(prev => {
+        const anterior = prev[aula.id];
+        const melhorAcerto = anterior ? Math.max(anterior.acertos, acertos) : acertos;
+        return {
+          ...prev,
+          [aula.id]: {
+            acertos: melhorAcerto,
+            total,
+            data: Date.now()
+          }
+        };
+      });
+    }
+
     if (aulasConcluidas.includes(aula.id)) {
       return false;
     }
@@ -516,15 +564,32 @@ export const FinanceProvider = ({ children }) => {
     setAulasConcluidas(prev => [...prev, aula.id]);
     setPontos(prev => prev + aula.pontos);
 
+    const detalheQuiz =
+      acertos !== null && total !== null
+        ? ` acertando ${acertos} de ${total} no quiz`
+        : '';
+
     adicionarNotificacao({
       tipo: 'aula',
       titulo: 'Aula concluída',
-      mensagem: `Você concluiu "${aula.titulo}" e ganhou ${aula.pontos} pontos.`,
+      mensagem: `Você concluiu "${aula.titulo}"${detalheQuiz} e ganhou ${aula.pontos} pontos.`,
       destino: 'Aprender'
     });
 
+    adicionarNotificacaoPais({
+      tipo: 'quiz',
+      titulo:
+        acertos !== null && total !== null
+          ? `Aula concluída (${acertos}/${total} acertos)`
+          : 'Aula concluída',
+      mensagem:
+        acertos !== null && total !== null
+          ? `Léo assistiu e concluiu "${aula.titulo}", acertando ${acertos} de ${total} perguntas no quiz (+${aula.pontos} pts).`
+          : `Léo concluiu a aula "${aula.titulo}" (+${aula.pontos} pts).`
+    });
+
     return true;
-  }, [aulasConcluidas, adicionarNotificacao]);
+  }, [aulasConcluidas, adicionarNotificacao, adicionarNotificacaoPais]);
 
   const resgatarRecompensa = useCallback((recompensa) => {
     if (pontos < recompensa.custo) {
@@ -553,8 +618,14 @@ export const FinanceProvider = ({ children }) => {
       destino: 'Aprender'
     });
 
+    adicionarNotificacaoPais({
+      tipo: 'recompensa',
+      titulo: 'Pedido de recompensa',
+      mensagem: `Léo resgatou "${recompensa.titulo}" usando ${recompensa.custo} pontos conquistados nos estudos.`
+    });
+
     return { ok: true };
-  }, [pontos, adicionarNotificacao]);
+  }, [pontos, adicionarNotificacao, adicionarNotificacaoPais]);
 
   // ---------------------------------------------------------------
   // OFENSIVA (frequência diária)
@@ -732,9 +803,16 @@ export const FinanceProvider = ({ children }) => {
 
         adicionarPontos,
         aulasConcluidas,
+        videosIniciados,
+        registrarCliqueVideo,
+        resultadosQuiz,
         concluirAula,
         resgates,
         resgatarRecompensa,
+
+        notificacoesPais,
+        notificacoesPaisNaoLidas,
+        marcarNotificacoesPaisLidas,
 
         diasPresenca,
         presencaHoje,

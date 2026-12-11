@@ -17,10 +17,15 @@ import ScreenHeader from '../components/ScreenHeader';
 import { AULAS, CATEGORIAS_AULA, RECOMPENSAS, obterNivel } from '../data/conteudo';
 import { formatarDataHora } from '../utils/formatadores';
 
+const LETRAS_OPCAO = ['A', 'B', 'C', 'D'];
+
 export default function AprenderScreen({ onNavigate }) {
   const {
     pontos,
     aulasConcluidas,
+    videosIniciados,
+    registrarCliqueVideo,
+    resultadosQuiz,
     concluirAula,
     resgates,
     resgatarRecompensa,
@@ -30,13 +35,46 @@ export default function AprenderScreen({ onNavigate }) {
   const [categoria, setCategoria] = useState('Todas');
   const [recompensasAbertas, setRecompensasAbertas] = useState(false);
 
+  // Estado do fluxo Vídeo YouTube -> Mini-Quiz Obrigatório
+  const [aulaSelecionada, setAulaSelecionada] = useState(null);
+  const [etapaQuiz, setEtapaQuiz] = useState('inicio'); // 'inicio' | 'perguntas' | 'resultado'
+  const [indicePergunta, setIndicePergunta] = useState(0);
+  const [opcaoEscolhida, setOpcaoEscolhida] = useState(null);
+  const [acertosParciais, setAcertosParciais] = useState(0);
+  const [acertosQuiz, setAcertosQuiz] = useState(0);
+  const [ganhouPontosQuiz, setGanhouPontosQuiz] = useState(false);
+
   const nivel = obterNivel(pontos);
   const aulasFiltradas = categoria === 'Todas'
     ? AULAS
     : AULAS.filter(aula => aula.categoria === categoria);
   const progressoAulas = Math.round((aulasConcluidas.length / AULAS.length) * 100);
 
-  // Redireciona diretamente para os vídeos do tema/título no YouTube e credita os pontos.
+  const obterPerguntasAula = (aula) => {
+    if (!aula) return [];
+    if (Array.isArray(aula.perguntas) && aula.perguntas.length > 0) {
+      return aula.perguntas;
+    }
+    return aula.pergunta ? [aula.pergunta] : [];
+  };
+
+  const abrirDetalhesAula = (aula) => {
+    setAulaSelecionada(aula);
+    setEtapaQuiz('inicio');
+    setIndicePergunta(0);
+    setOpcaoEscolhida(null);
+    setAcertosParciais(0);
+    setAcertosQuiz(0);
+    setGanhouPontosQuiz(false);
+  };
+
+  const fecharDetalhesAula = () => {
+    setAulaSelecionada(null);
+    setEtapaQuiz('inicio');
+    setOpcaoEscolhida(null);
+  };
+
+  // Passo 1: Abre o vídeo do tema no YouTube e libera o botão "Concluir aula".
   const abrirNoYoutube = (aula) => {
     const url =
       aula.youtube ||
@@ -52,12 +90,74 @@ export default function AprenderScreen({ onNavigate }) {
       });
     }
 
-    const ganhouPontos = concluirAula(aula);
-    if (ganhouPontos) {
-      mostrarToast(`Abrindo no YouTube! +${aula.pontos} pontos adicionados.`);
-    } else {
-      mostrarToast(`Abrindo "${aula.titulo}" no YouTube.`);
+    registrarCliqueVideo(aula.id);
+    mostrarToast('Vídeo aberto no YouTube! Ao voltar, toque em "Concluir aula" para fazer o quiz.');
+  };
+
+  // Passo 2: Inicia o mini-quiz obrigatório (somente após ter clicado para assistir ao vídeo).
+  const iniciarQuiz = () => {
+    if (!aulaSelecionada) return;
+
+    const jaAbriu = videosIniciados.includes(aulaSelecionada.id);
+    const jaConcluiu = aulasConcluidas.includes(aulaSelecionada.id);
+
+    if (!jaAbriu && !jaConcluiu) {
+      mostrarToast('Assista ao vídeo no YouTube primeiro para liberar o quiz!', 'erro');
+      return;
     }
+
+    setIndicePergunta(0);
+    setOpcaoEscolhida(null);
+    setAcertosParciais(0);
+    setAcertosQuiz(0);
+    setGanhouPontosQuiz(false);
+    setEtapaQuiz('perguntas');
+  };
+
+  const selecionarOpcao = (indice) => {
+    if (opcaoEscolhida !== null) return;
+    setOpcaoEscolhida(indice);
+  };
+
+  // Passo 3 e 4: Avalia respostas, exige mínimo de 2/3 para pontuar e notifica o responsável.
+  const avancarPergunta = () => {
+    if (!aulaSelecionada || opcaoEscolhida === null) return;
+
+    const perguntas = obterPerguntasAula(aulaSelecionada);
+    const atual = perguntas[indicePergunta];
+    const acertouEsta = opcaoEscolhida === atual.correta ? 1 : 0;
+    const novoTotalAcertos = acertosParciais + acertouEsta;
+
+    if (indicePergunta + 1 < perguntas.length) {
+      setAcertosParciais(novoTotalAcertos);
+      setIndicePergunta(prev => prev + 1);
+      setOpcaoEscolhida(null);
+      return;
+    }
+
+    // Finalizou a última pergunta
+    const minimoNecessario = Math.min(2, perguntas.length);
+    setAcertosQuiz(novoTotalAcertos);
+
+    if (novoTotalAcertos >= minimoNecessario) {
+      const creditou = concluirAula(aulaSelecionada, {
+        acertos: novoTotalAcertos,
+        total: perguntas.length
+      });
+      setGanhouPontosQuiz(creditou);
+
+      if (creditou) {
+        mostrarToast(
+          `Parabéns! +${aulaSelecionada.pontos} pontos adicionados e responsável notificado!`
+        );
+      } else {
+        mostrarToast(`Muito bem! Você acertou ${novoTotalAcertos} de ${perguntas.length}.`);
+      }
+    } else {
+      setGanhouPontosQuiz(false);
+    }
+
+    setEtapaQuiz('resultado');
   };
 
   const resgatar = (recompensa) => {
@@ -71,6 +171,14 @@ export default function AprenderScreen({ onNavigate }) {
     mostrarToast(`"${recompensa.titulo}" resgatada! Combine com seus responsáveis.`);
   };
 
+  const perguntasAtuais = obterPerguntasAula(aulaSelecionada);
+  const perguntaAtual = perguntasAtuais[indicePergunta] || null;
+  const minimoAcertos = Math.min(2, Math.max(1, perguntasAtuais.length));
+  const aulaJaConcluida = aulaSelecionada ? aulasConcluidas.includes(aulaSelecionada.id) : false;
+  const videoJaAberto = aulaSelecionada
+    ? videosIniciados.includes(aulaSelecionada.id) || aulaJaConcluida
+    : false;
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
@@ -78,7 +186,7 @@ export default function AprenderScreen({ onNavigate }) {
 
         <ScreenHeader
           titulo="Aprender & Recompensas"
-          subtitulo="Toque em um tema para assistir vídeos educativos no YouTube e acumular pontos."
+          subtitulo="Assista aos vídeos no YouTube e responda ao mini-quiz para ganhar pontos."
           onBack={() => onNavigate('Home')}
         />
 
@@ -111,7 +219,7 @@ export default function AprenderScreen({ onNavigate }) {
         {/* PROGRESSO */}
         <View style={styles.progressoCard}>
           <View style={styles.progressoTopo}>
-            <Text style={styles.progressoTitulo}>Temas assistidos</Text>
+            <Text style={styles.progressoTitulo}>Aulas concluídas no quiz</Text>
             <Text style={styles.progressoValor}>
               {aulasConcluidas.length} de {AULAS.length}
             </Text>
@@ -121,7 +229,7 @@ export default function AprenderScreen({ onNavigate }) {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Vídeos no YouTube por tema</Text>
+        <Text style={styles.sectionTitle}>Vídeos no YouTube + Mini-Quiz</Text>
 
         {/* FILTRO POR TEMA */}
         <ScrollView
@@ -144,31 +252,47 @@ export default function AprenderScreen({ onNavigate }) {
           ))}
         </ScrollView>
 
-        {/* GRID DE TEMAS (REDIRECIONAMENTO AO YOUTUBE) */}
+        {/* GRID DE TEMAS */}
         <View style={styles.lessonsGrid}>
           {aulasFiltradas.map((aula) => {
             const concluida = aulasConcluidas.includes(aula.id);
+            const iniciouVideo = videosIniciados.includes(aula.id);
+            const nota = resultadosQuiz[aula.id];
 
             return (
               <TouchableOpacity
                 key={aula.id}
                 style={styles.lessonCard}
-                onPress={() => abrirNoYoutube(aula)}
+                onPress={() => abrirDetalhesAula(aula)}
                 activeOpacity={0.85}
               >
                 <View style={[styles.lessonBanner, { backgroundColor: aula.cor }]}>
                   <Ionicons name={aula.icone} size={32} color="#ffffff" />
                   <View style={styles.ytPill}>
                     <Ionicons name="logo-youtube" size={12} color="#ff4d4f" />
-                    <Text style={styles.ytPillText}>YouTube</Text>
+                    <Text style={styles.ytPillText}>YouTube + Quiz</Text>
                   </View>
                   <View style={styles.timeTag}>
                     <Ionicons
-                      name={concluida ? 'checkmark-circle' : 'open-outline'}
+                      name={
+                        concluida
+                          ? 'checkmark-circle'
+                          : iniciouVideo
+                          ? 'help-circle'
+                          : 'play-circle-outline'
+                      }
                       size={11}
                       color="#ffffff"
                     />
-                    <Text style={styles.timeText}>{concluida ? 'Assistido' : aula.duracao}</Text>
+                    <Text style={styles.timeText}>
+                      {concluida
+                        ? nota
+                          ? `Quiz ${nota.acertos}/${nota.total}`
+                          : 'Concluída'
+                        : iniciouVideo
+                        ? 'Fazer quiz'
+                        : aula.duracao}
+                    </Text>
                   </View>
                 </View>
                 <View style={styles.lessonBody}>
@@ -176,9 +300,17 @@ export default function AprenderScreen({ onNavigate }) {
                   <Text style={styles.lessonTitle} numberOfLines={3}>{aula.titulo}</Text>
                   <View style={styles.lessonFooter}>
                     <Text style={styles.lessonBonus}>
-                      {concluida ? 'Pontos recebidos' : `+${aula.pontos} pts`}
+                      {concluida
+                        ? 'Pontos recebidos'
+                        : iniciouVideo
+                        ? 'Responder quiz'
+                        : `+${aula.pontos} pts`}
                     </Text>
-                    <Ionicons name="arrow-forward-circle" size={18} color="#004590" />
+                    <Ionicons
+                      name={concluida ? 'checkmark-circle' : 'arrow-forward-circle'}
+                      size={18}
+                      color={concluida ? '#2e9e6b' : '#004590'}
+                    />
                   </View>
                 </View>
               </TouchableOpacity>
@@ -187,6 +319,267 @@ export default function AprenderScreen({ onNavigate }) {
         </View>
 
       </ScrollView>
+
+      {/* FLUXO DA AULA: YOUTUBE + MINI-QUIZ OBRIGATÓRIO */}
+      <Sheet
+        visivel={Boolean(aulaSelecionada)}
+        onClose={fecharDetalhesAula}
+        titulo={aulaSelecionada ? aulaSelecionada.titulo : 'Aula'}
+      >
+        {aulaSelecionada && etapaQuiz === 'inicio' ? (
+          <View>
+            <View style={styles.aulaMetaRow}>
+              <View style={[styles.aulaBadge, { backgroundColor: '#ceedff' }]}>
+                <Text style={styles.aulaBadgeText}>{aulaSelecionada.categoria}</Text>
+              </View>
+              <View style={[styles.aulaBadge, { backgroundColor: '#fff4d6' }]}>
+                <Ionicons name="star" size={13} color="#e09f00" />
+                <Text style={[styles.aulaBadgeText, { color: '#8a5d00', marginLeft: 4 }]}>
+                  +{aulaSelecionada.pontos} pontos
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.passosCard}>
+              <Text style={styles.passosTitulo}>Como ganhar os pontos desta aula:</Text>
+              <View style={styles.passoItem}>
+                <View style={[styles.passoNumero, videoJaAberto && styles.passoNumeroOk]}>
+                  <Text style={styles.passoNumeroTexto}>{videoJaAberto ? '✓' : '1'}</Text>
+                </View>
+                <Text style={styles.passoTexto}>
+                  Toque em <Text style={styles.negrito}>Assistir no YouTube</Text> e veja o vídeo sobre o tema.
+                </Text>
+              </View>
+              <View style={styles.passoItem}>
+                <View style={[styles.passoNumero, aulaJaConcluida && styles.passoNumeroOk]}>
+                  <Text style={styles.passoNumeroTexto}>{aulaJaConcluida ? '✓' : '2'}</Text>
+                </View>
+                <Text style={styles.passoTexto}>
+                  Volte aqui, toque em <Text style={styles.negrito}>Concluir aula</Text> e acerte pelo menos{' '}
+                  <Text style={styles.negrito}>
+                    {minimoAcertos} de {perguntasAtuais.length} perguntas
+                  </Text>{' '}
+                  no mini-quiz. Seu responsável será avisado!
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={styles.youtubeActionBtn}
+              onPress={() => abrirNoYoutube(aulaSelecionada)}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="logo-youtube" size={20} color="#ffffff" />
+              <Text style={styles.youtubeActionText}>
+                {videoJaAberto ? 'Assistir novamente no YouTube' : '1. Assistir vídeo no YouTube'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.concluirActionBtn,
+                !videoJaAberto && styles.concluirActionBtnLocked
+              ]}
+              onPress={iniciarQuiz}
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name={
+                  !videoJaAberto
+                    ? 'lock-closed-outline'
+                    : aulaJaConcluida
+                    ? 'refresh-outline'
+                    : 'checkmark-done-circle-outline'
+                }
+                size={20}
+                color={!videoJaAberto ? '#6b7788' : '#ffffff'}
+              />
+              <Text
+                style={[
+                  styles.concluirActionText,
+                  !videoJaAberto && styles.concluirActionTextLocked
+                ]}
+              >
+                {!videoJaAberto
+                  ? '2. Concluir aula (assista ao vídeo primeiro)'
+                  : aulaJaConcluida
+                  ? 'Refazer mini-quiz (pontos já recebidos)'
+                  : `2. Concluir aula · Responder Quiz (${perguntasAtuais.length} perguntas)`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {aulaSelecionada && etapaQuiz === 'perguntas' && perguntaAtual ? (
+          <View>
+            <View style={styles.quizProgressoHeader}>
+              <Text style={styles.quizEtapaTexto}>
+                Pergunta {indicePergunta + 1} de {perguntasAtuais.length}
+              </Text>
+              <Text style={styles.quizMetaMinima}>
+                Mínimo: {minimoAcertos}/{perguntasAtuais.length} acertos
+              </Text>
+            </View>
+
+            <View style={styles.quizBarrasRow}>
+              {perguntasAtuais.map((_, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.quizBarraItem,
+                    idx <= indicePergunta && styles.quizBarraAtiva
+                  ]}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.quizPerguntaTexto}>{perguntaAtual.texto}</Text>
+
+            {perguntaAtual.opcoes.map((textoOpcao, idx) => {
+              const respondido = opcaoEscolhida !== null;
+              const selecionada = opcaoEscolhida === idx;
+              const ehCorreta = idx === perguntaAtual.correta;
+
+              let estiloOpcao = styles.quizOpcao;
+              if (respondido) {
+                if (ehCorreta) {
+                  estiloOpcao = [styles.quizOpcao, styles.quizOpcaoCorreta];
+                } else if (selecionada) {
+                  estiloOpcao = [styles.quizOpcao, styles.quizOpcaoErrada];
+                }
+              }
+
+              return (
+                <TouchableOpacity
+                  key={idx}
+                  style={estiloOpcao}
+                  onPress={() => selecionarOpcao(idx)}
+                  disabled={respondido}
+                  activeOpacity={0.8}
+                >
+                  <View
+                    style={[
+                      styles.quizLetraCirculo,
+                      respondido && ehCorreta && { backgroundColor: '#2e9e6b' },
+                      respondido && selecionada && !ehCorreta && { backgroundColor: '#d92f32' }
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quizLetraTexto,
+                        respondido && (ehCorreta || selecionada) && { color: '#ffffff' }
+                      ]}
+                    >
+                      {LETRAS_OPCAO[idx] || idx + 1}
+                    </Text>
+                  </View>
+                  <Text style={styles.quizOpcaoTexto}>{textoOpcao}</Text>
+                </TouchableOpacity>
+              );
+            })}
+
+            {opcaoEscolhida !== null ? (
+              <>
+                <View
+                  style={[
+                    styles.explicacaoBox,
+                    opcaoEscolhida === perguntaAtual.correta
+                      ? styles.explicacaoCorreta
+                      : styles.explicacaoErrada
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      opcaoEscolhida === perguntaAtual.correta
+                        ? 'checkmark-circle'
+                        : 'information-circle'
+                    }
+                    size={18}
+                    color={opcaoEscolhida === perguntaAtual.correta ? '#1e7e4f' : '#b83227'}
+                  />
+                  <Text style={styles.explicacaoTexto}>{perguntaAtual.explicacao}</Text>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.concluirActionBtn}
+                  onPress={avancarPergunta}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.concluirActionText}>
+                    {indicePergunta + 1 < perguntasAtuais.length
+                      ? 'Próxima pergunta'
+                      : 'Ver resultado do quiz'}
+                  </Text>
+                  <Ionicons
+                    name="arrow-forward"
+                    size={18}
+                    color="#ffffff"
+                    style={{ marginLeft: 6 }}
+                  />
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
+        ) : null}
+
+        {aulaSelecionada && etapaQuiz === 'resultado' ? (
+          <View style={styles.resultadoWrap}>
+            {acertosQuiz >= minimoAcertos ? (
+              <>
+                <View style={[styles.resultadoIconeCirculo, { backgroundColor: '#e4f8ed' }]}>
+                  <Ionicons name="trophy" size={38} color="#2e9e6b" />
+                </View>
+                <Text style={styles.resultadoTitulo}>
+                  Você acertou {acertosQuiz} de {perguntasAtuais.length}!
+                </Text>
+                <Text style={styles.resultadoDescricao}>
+                  {ganhouPontosQuiz
+                    ? `Excelente! Você ganhou +${aulaSelecionada.pontos} pontos e seu responsável recebeu uma notificação confirmando sua conclusão com ${acertosQuiz}/${perguntasAtuais.length} acertos.`
+                    : `Ótima revisão! Você acertou ${acertosQuiz}/${perguntasAtuais.length}. Os pontos desta aula já foram creditados anteriormente.`}
+                </Text>
+                <TouchableOpacity
+                  style={[styles.concluirActionBtn, { alignSelf: 'stretch' }]}
+                  onPress={fecharDetalhesAula}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={20} color="#ffffff" />
+                  <Text style={styles.concluirActionText}>Concluir e voltar às aulas</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <View style={[styles.resultadoIconeCirculo, { backgroundColor: '#fff1e6' }]}>
+                  <Ionicons name="alert-circle" size={38} color="#f99032" />
+                </View>
+                <Text style={styles.resultadoTitulo}>
+                  Você acertou {acertosQuiz} de {perguntasAtuais.length}
+                </Text>
+                <Text style={styles.resultadoDescricao}>
+                  Para liberar os +{aulaSelecionada.pontos} pontos, você precisa acertar pelo menos{' '}
+                  {minimoAcertos} de {perguntasAtuais.length} perguntas. Reveja o vídeo no YouTube com
+                  atenção e tente novamente!
+                </Text>
+                <TouchableOpacity
+                  style={[styles.youtubeActionBtn, { alignSelf: 'stretch' }]}
+                  onPress={() => abrirNoYoutube(aulaSelecionada)}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="logo-youtube" size={20} color="#ffffff" />
+                  <Text style={styles.youtubeActionText}>Rever vídeo no YouTube</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.concluirActionBtn, { alignSelf: 'stretch' }]}
+                  onPress={iniciarQuiz}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="refresh" size={19} color="#ffffff" />
+                  <Text style={styles.concluirActionText}>Tentar o quiz novamente</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        ) : null}
+      </Sheet>
 
       {/* RECOMPENSAS */}
       <Sheet
@@ -466,6 +859,233 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: 'bold',
     color: '#004590'
+  },
+  aulaMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14
+  },
+  aulaBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    marginRight: 8
+  },
+  aulaBadgeText: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#004590'
+  },
+  passosCard: {
+    backgroundColor: '#f2faff',
+    borderWidth: 1,
+    borderColor: '#b4d6ef',
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 16
+  },
+  passosTitulo: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#0c121a',
+    marginBottom: 10
+  },
+  passoItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 8
+  },
+  passoNumero: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#004590',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+    marginTop: 1
+  },
+  passoNumeroOk: {
+    backgroundColor: '#2e9e6b'
+  },
+  passoNumeroTexto: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: 'bold'
+  },
+  passoTexto: {
+    flex: 1,
+    fontSize: 13,
+    color: '#3e4858',
+    lineHeight: 19
+  },
+  negrito: {
+    fontWeight: 'bold',
+    color: '#0c121a'
+  },
+  youtubeActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#d92f32',
+    height: 48,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    marginBottom: 10
+  },
+  youtubeActionText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginLeft: 8
+  },
+  concluirActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#004590',
+    minHeight: 48,
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 10
+  },
+  concluirActionBtnLocked: {
+    backgroundColor: '#e8eef5'
+  },
+  concluirActionText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginLeft: 8,
+    textAlign: 'center'
+  },
+  concluirActionTextLocked: {
+    color: '#6b7788'
+  },
+  quizProgressoHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8
+  },
+  quizEtapaTexto: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#004590'
+  },
+  quizMetaMinima: {
+    fontSize: 12,
+    color: '#6b7788',
+    fontWeight: '600'
+  },
+  quizBarrasRow: {
+    flexDirection: 'row',
+    marginBottom: 16
+  },
+  quizBarraItem: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#ddeaf5',
+    marginRight: 6
+  },
+  quizBarraAtiva: {
+    backgroundColor: '#004590'
+  },
+  quizPerguntaTexto: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#0c121a',
+    lineHeight: 22,
+    marginBottom: 14
+  },
+  quizOpcao: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fcff',
+    borderWidth: 1.5,
+    borderColor: '#b4d6ef',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 10
+  },
+  quizOpcaoCorreta: {
+    backgroundColor: '#eafaf1',
+    borderColor: '#2e9e6b'
+  },
+  quizOpcaoErrada: {
+    backgroundColor: '#fdf0ef',
+    borderColor: '#d92f32'
+  },
+  quizLetraCirculo: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#ceedff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10
+  },
+  quizLetraTexto: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#004590'
+  },
+  quizOpcaoTexto: {
+    flex: 1,
+    fontSize: 13,
+    color: '#0c121a',
+    lineHeight: 19,
+    fontWeight: '500'
+  },
+  explicacaoBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 2,
+    marginBottom: 14
+  },
+  explicacaoCorreta: {
+    backgroundColor: '#e4f8ed'
+  },
+  explicacaoErrada: {
+    backgroundColor: '#fdecea'
+  },
+  explicacaoTexto: {
+    flex: 1,
+    fontSize: 12,
+    color: '#0c121a',
+    lineHeight: 18,
+    marginLeft: 8
+  },
+  resultadoWrap: {
+    alignItems: 'center',
+    paddingVertical: 8
+  },
+  resultadoIconeCirculo: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12
+  },
+  resultadoTitulo: {
+    fontSize: 19,
+    fontWeight: 'bold',
+    color: '#0c121a',
+    textAlign: 'center',
+    marginBottom: 8
+  },
+  resultadoDescricao: {
+    fontSize: 13,
+    color: '#3e4858',
+    lineHeight: 20,
+    textAlign: 'center',
+    marginBottom: 18
   },
   blocoTitulo: {
     fontSize: 15,
