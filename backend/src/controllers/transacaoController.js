@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Transacao = require('../models/Transacao');
 
+const Conta = require('../models/Conta');
+const Usuario = require('../models/Usuario');
 const TRANSACOES_FALLBACK = [];
 
 const isDbConnected = () => mongoose.connection.readyState === 1;
@@ -25,44 +27,15 @@ exports.listarTransacoes = async (req, res) => {
 
 exports.criarTransacao = async (req, res) => {
   try {
-    const {
-      usuarioId,
-      contaId = null,
-      tipo,
-      valor,
-      categoria = 'Geral',
-      descricao = '',
-      statusAprovacao = 'pendente',
-    } = req.body;
-
-    if (!usuarioId || !tipo || valor === undefined) {
-      return res.status(400).json({ erro: 'usuarioId, tipo e valor são obrigatórios.' });
+    const { usuarioId, contaId, tipo, valor, categoria = 'Geral', descricao = '' } = req.body;
+    if (!mongoose.isValidObjectId(usuarioId) || (contaId && !mongoose.isValidObjectId(contaId)) || !['receita', 'despesa'].includes(tipo) || !Number.isFinite(Number(valor)) || Number(valor) <= 0) {
+      return res.status(400).json({ erro: 'Usuário, conta, tipo ou valor inválido.' });
     }
-
-    if (!isDbConnected()) {
-      const novaFallback = {
-        _id: String(Date.now()),
-        usuarioId,
-        contaId,
-        tipo,
-        valor: Number(valor),
-        categoria,
-        descricao,
-        statusAprovacao,
-      };
-      TRANSACOES_FALLBACK.push(novaFallback);
-      return res.status(201).json(novaFallback);
-    }
-
-    const transacao = await Transacao.create({
-      usuarioId,
-      contaId,
-      tipo,
-      valor: Number(valor),
-      categoria,
-      descricao,
-      statusAprovacao,
-    });
+    if (!isDbConnected()) return res.status(503).json({ erro: 'Banco indisponível.' });
+    if (!await Usuario.exists({ _id: usuarioId })) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    const contas = await Conta.find(contaId ? { _id: contaId, usuarioId } : { usuarioId }).limit(2);
+    if (contas.length !== 1) return res.status(400).json({ erro: 'Informe uma conta válida do usuário.' });
+    const transacao = await Transacao.create({ usuarioId, contaId: contas[0]._id, tipo, valor: Number(valor), categoria, descricao, statusAprovacao: 'pendente' });
     return res.status(201).json(transacao);
   } catch (error) {
     return res.status(400).json({ erro: 'Erro ao criar transação', detalhe: error.message });
