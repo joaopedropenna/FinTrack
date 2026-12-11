@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const ControlePaisSchema = new mongoose.Schema(
   {
     exigirAprovacaoDespesa: { type: Boolean, default: true },
+    limiteGastoDiario: { type: Number, default: null },
     limiteGastoMensal: { type: Number, default: 0 },
     permitirNovaMeta: { type: Boolean, default: true },
   },

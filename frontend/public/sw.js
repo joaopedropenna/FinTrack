@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fintrack-pwa-v7';
+const CACHE_NAME = 'fintrack-pwa-v8';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/icon-192.png',

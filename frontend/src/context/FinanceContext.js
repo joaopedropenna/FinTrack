@@ -44,15 +44,29 @@ const iconesPorCategoria = {
 export const MARCOS_OFENSIVA = [3, 7, 14, 30, 60];
 const PONTOS_PRESENCA = 10;
 
-// Padroniza os registros recebidos do MongoDB.
+// Padroniza os registros recebidos do MongoDB (suporta tanto campos legados quanto o schema atual).
+const normalizarStatusTransacao = (bruto) => {
+  const s = String(bruto || '').trim().toLowerCase();
+  if (s === 'aprovada') return 'Aprovada';
+  if (s === 'rejeitada' || s === 'negada') return 'Negada';
+  return 'Pendente';
+};
+
+const normalizarTipoTransacao = (bruto) => {
+  const t = String(bruto || '').trim().toLowerCase();
+  if (t === 'receita') return 'Receita';
+  return 'Despesa';
+};
+
 const normalizarTransacao = (item) => ({
   ...item,
   id: String(item._id || item.id),
   descricao: item.descricao || item.categoria || 'Nova despesa',
   valor: Number(item.valor) || 0,
   categoria: item.categoria || 'Outros',
-  tipo: item.tipo || 'Despesa',
-  status: item.status || 'Pendente',
+  tipo: normalizarTipoTransacao(item.tipo),
+  status: normalizarStatusTransacao(item.status || item.statusAprovacao),
+  data: item.data || item.createdAt || new Date().toISOString(),
   icone: iconesPorCategoria[item.categoria] || '🏷️'
 });
 
@@ -72,6 +86,7 @@ const requisicaoAPI = async (rota, opcoes = {}) => {
 
   if (!resposta.ok) {
     throw new Error(
+      dados.erro ||
       dados.error ||
       dados.message ||
       `Erro na API: HTTP ${resposta.status}`
@@ -366,7 +381,15 @@ export const FinanceProvider = ({ children }) => {
         throw new Error('A API retornou uma lista inválida.');
       }
 
-      setTransacoes(dados.map(normalizarTransacao));
+      const normalizadas = dados.map(normalizarTransacao);
+
+      setTransacoes(prev => {
+        if (normalizadas.length === 0) {
+          return prev.length > 0 ? prev : TRANSACOES_INICIAIS_OFFLINE;
+        }
+        const locais = prev.filter(item => String(item.id).startsWith('local-'));
+        return [...locais, ...normalizadas];
+      });
       setErroAPI(null);
 
       return true;

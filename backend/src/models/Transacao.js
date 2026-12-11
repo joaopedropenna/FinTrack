@@ -37,6 +37,10 @@ const TransacaoSchema = new mongoose.Schema(
       enum: ['pendente', 'aprovada', 'rejeitada'],
       default: 'pendente',
     },
+    aprovadaEm: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
